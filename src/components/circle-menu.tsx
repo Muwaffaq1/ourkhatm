@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Calendar } from '@/components/calendar';
@@ -16,9 +17,9 @@ type Action = 'edit' | 'delete' | 'leave' | 'handover';
  * with a detached Cancel.
  */
 export function CircleMenu({
-  circle, isOrganiser, myOpenJuz, readers, completed, others, onSaved, onGone,
+  circle, isOrganiser, organiserName, myOpenJuz, readers, completed, others, onSaved, onGone,
 }: {
-  circle: Circle; isOrganiser: boolean; myOpenJuz: number[]; readers: number; completed: number;
+  circle: Circle; isOrganiser: boolean; organiserName?: string; myOpenJuz: number[]; readers: number; completed: number;
   /** Readers who have joined, other than you: who the circle can be handed to. */
   others: Member[];
   onSaved: () => void; onGone: (what: 'deleted' | 'left') => void;
@@ -50,7 +51,14 @@ export function CircleMenu({
                   <MenuRow onClick={() => pick('delete')} icon={<TrashIcon />} danger>Delete circle</MenuRow>
                 </>
               ) : (
-                <MenuRow onClick={() => pick('leave')} icon={<LeaveIcon />} danger>Leave circle</MenuRow>
+                <>
+                  <MenuRow onClick={() => pick('leave')} icon={<LeaveIcon />} danger>Leave circle</MenuRow>
+                  {/* Readers see no edit options, so say who has them, and how to get back in as them. */}
+                  <div className="border-t border-line px-5 py-3.5 text-[13px] leading-snug text-ink-3">
+                    <p>Only {organiserName ? <><bdi className="font-medium text-ink-2">{organiserName}</bdi>, who started this circle,</> : 'the person who started this circle'} can edit it.</p>
+                    <p className="mt-1">Started it on another device? <Link href="/recover" className="font-medium text-ink underline underline-offset-2 hover:no-underline">Restore your circles</Link></p>
+                  </div>
+                </>
               )}
             </div>
             <Dialog.Close className="h-14 rounded-[24px] bg-card text-[16px] font-semibold text-ink shadow-[var(--shadow-pop)] transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ink">

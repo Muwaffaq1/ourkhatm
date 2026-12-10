@@ -180,7 +180,7 @@ function Dashboard({
             <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M8 2v8M4.5 5.5 8 2l3.5 3.5M3 9.5V13h10V9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Invite
           </Button>
-          <CircleMenu circle={circle} isOrganiser={isOrganiser} readers={joined.length} completed={completed} others={joined.filter((m) => m.id !== me?.id)}
+          <CircleMenu circle={circle} isOrganiser={isOrganiser} organiserName={members.find((m) => m.role === 'organiser' && m.status === 'active')?.display_name} readers={joined.length} completed={completed} others={joined.filter((m) => m.id !== me?.id)}
             myOpenJuz={mine.filter((j) => j.status === 'in_progress').map((j) => j.juz_number)}
             onSaved={() => { refresh(['circles']); toast({ text: 'Circle updated.' }); }}
             onGone={(what) => router.replace(`/circles?${what}=1`)} />
