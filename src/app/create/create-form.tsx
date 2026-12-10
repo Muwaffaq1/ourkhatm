@@ -121,7 +121,7 @@ export function CreateForm() {
           <label htmlFor="person" className="sr-only">Add a person</label>
           <input id="person" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a name" autoComplete="off" maxLength={40}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }}
-            className="h-12 min-w-0 flex-1 rounded-2xl bg-paper-2/70 px-4 text-[16px] outline-none placeholder:text-ink-3/70 focus:shadow-[0_0_0_2px_var(--color-ink)]" />
+            className="h-12 min-w-0 flex-1 rounded-2xl bg-paper-2/70 px-4 text-[16px] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_2px_var(--color-ink)]" />
           <Button type="button" variant="secondary" onClick={addPerson} disabled={!draft.trim() || people.length >= 29}>Add</Button>
         </div>
         {people.length > 0 && (

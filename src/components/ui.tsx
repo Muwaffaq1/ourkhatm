@@ -87,11 +87,11 @@ export function Field({
 
 /** For inputs inside <Field>: the box belongs to the field. */
 export const inputClass =
-  'block w-full bg-transparent px-4 pt-0.5 pb-3 text-[16px] text-ink placeholder:text-ink-3/60 outline-none';
+  'block w-full bg-transparent px-4 pt-0.5 pb-3 text-[16px] text-ink placeholder:text-ink-3 outline-none';
 
 /** For a bare input with no Field around it. */
 export const boxInputClass =
-  'w-full rounded-2xl bg-card px-4 py-3 text-[16px] text-ink placeholder:text-ink-3/70 shadow-[0_0_0_1px_var(--color-line-2)] ' +
+  'w-full rounded-2xl bg-card px-4 py-3 text-[16px] text-ink placeholder:text-ink-3 shadow-[0_0_0_1px_var(--color-line-2)] ' +
   'outline-none transition-shadow duration-150 focus:shadow-[0_0_0_2px_var(--color-ink)]';
 
 export function Avatar({ name, colors, size = 32, ring = true, className }: {

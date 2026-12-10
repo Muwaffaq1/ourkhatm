@@ -19,7 +19,7 @@
   --color-card: #ffffff;
   --color-ink: #141414;
   --color-ink-2: #52504d;
-  --color-ink-3: #8c8984;
+  --color-ink-3: #6c6964;  /* 4.5:1 or more on paper, card and the tints */
   --color-line: #ebeae6;
   --color-line-2: #dcdad5;
   /* The one colour: progress in the grid, highlights and selection. */
