@@ -126,7 +126,7 @@ export function CreateForm() {
 
       <section aria-labelledby="people-title" className="rounded-[24px] bg-card p-4 shadow-[0_0_0_1px_var(--color-line-2)]">
         <h2 id="people-title" className="font-display text-[19px] font-semibold">Who’s reading?</h2>
-        <p className="mt-1 text-[14px] leading-snug text-ink-2">Add the people in your group and we’ll split the {unit.total} {unit.word} between you. You can also skip this and let everyone pick their own.</p>
+        <p className="mt-1 text-[14px] leading-snug text-ink-2">Add the people in your group and we’ll share the Qur’an out between you. You can also skip this and let everyone pick their own.</p>
 
         {/* Juz for the usual khatm, hizb (half a juz) for bigger groups or shorter daily reading. */}
         <fieldset className="mt-4 min-w-0">
@@ -148,9 +148,14 @@ export function CreateForm() {
               </button>
             ))}
           </div>
-          <p className="mt-2 px-1 text-[13px] leading-snug text-ink-3">
-            {splitBy === 'juz' ? 'One juz is about 20 pages. The usual way to share a khatm.' : 'A hizb is half a juz, about 10 pages. Good for bigger groups or a little each day.'}
-          </p>
+          {/* Both lines share one cell, so the space is always the taller one's and nothing below moves. */}
+          <div className="mt-2 grid px-1 text-[13px] leading-snug text-ink-3">
+            {(['juz', 'hizb'] as const).map((by) => (
+              <p key={by} aria-hidden={splitBy !== by} className={cn('[grid-area:1/1] transition-opacity duration-150 ease-out', splitBy === by ? 'opacity-100' : 'opacity-0')}>
+                {by === 'juz' ? 'One juz is about 20 pages. The usual way to share a khatm.' : 'A hizb is half a juz, about 10 pages. Good for bigger groups or a little each day.'}
+              </p>
+            ))}
+          </div>
         </fieldset>
 
         <div className="mt-3 flex gap-2">

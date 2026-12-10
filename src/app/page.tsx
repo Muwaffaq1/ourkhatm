@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { HeroMosaic } from '@/components/hero-mosaic';
 import { BandArt } from '@/components/band-art';
-import { Avatar, Chip, Medal, StarNumber, Wordmark, buttonClass } from '@/components/ui';
+import { ContinueChip, YourCirclesButton } from '@/components/home-circles';
+import { Avatar, Medal, StarNumber, Wordmark, buttonClass } from '@/components/ui';
 import { personHue } from '@/lib/juz';
 
 const STEPS = [
@@ -19,12 +20,10 @@ export default function Home() {
         <div className="relative mx-auto max-w-[1080px] px-5 sm:px-8">
           <header className="safe-t flex h-16 items-center justify-between">
             <Wordmark className="text-white" />
-            <Link href="/circles" className="rounded-full px-3 py-2 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white">
-              Your circles
-            </Link>
+            <YourCirclesButton />
           </header>
           <section className="pt-10 pb-52 text-center sm:pt-16 sm:pb-60">
-            <Chip>For Ramadan, and every month after</Chip>
+            <ContinueChip>For Ramadan, and every month after</ContinueChip>
             <h1 className="mx-auto mt-4 max-w-[13ch] font-display text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance sm:text-[68px]">
               Complete the Qur’an, together.
             </h1>
