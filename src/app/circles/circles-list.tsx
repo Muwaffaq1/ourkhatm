@@ -109,8 +109,8 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
       <Link href={`/circle/${c.invite_code}`} className="hover-lift block rounded-[24px] bg-card p-5 shadow-[var(--shadow-pop)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate font-display text-xl font-semibold">{c.name}</p>
-            <p className="mt-0.5 truncate text-[13px] text-ink-3">
+            <p className="font-display text-xl leading-tight font-semibold break-words line-clamp-2">{c.name}</p>
+            <p className="mt-1 text-[13px] leading-snug text-ink-3">
               {row.role === 'organiser'
                 ? (organiser?.user_id === c.created_by ? 'You started this' : 'You look after this')
                 : organiser ? `${organiser.user_id === c.created_by ? 'Started' : 'Looked after'} by ${organiser.display_name}` : 'Reader'}

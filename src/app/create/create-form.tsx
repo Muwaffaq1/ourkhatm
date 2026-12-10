@@ -69,6 +69,10 @@ export function CreateForm() {
   };
   const readers = [...(includeMe ? [organiser?.trim() ? `${organiser.trim()} (you)` : 'You'] : []), ...people];
   const split = readers.length ? splitJuz(readers.length) : [];
+  // Two people with the same name can't tell which place on the join page is theirs.
+  const key = (n: string) => n.trim().toLocaleLowerCase();
+  const allNames = [...(includeMe && organiser?.trim() ? [organiser.trim()] : []), ...people];
+  const twins = [...new Set(allNames.filter((n, i) => allNames.findIndex((m) => key(m) === key(n)) !== i).map((n) => (allNames.find((m) => key(m) === key(n)) ?? n).trim()))];
 
   const onSubmit = async (v: Values) => {
     setServerError(undefined);
@@ -125,7 +129,7 @@ export function CreateForm() {
             <ul className="mt-4 flex flex-col divide-y divide-line" aria-label="How the juz will be split">
               {readers.map((name, i) => (
                 <li key={`${name}-${i}`} className="flex items-center gap-3 py-2.5">
-                  <span className="min-w-0 flex-1 truncate text-[15px]">{name}</span>
+                  <span className="min-w-0 flex-1 text-[15px] break-words line-clamp-3"><bdi>{name}</bdi></span>
                   <span className="shrink-0 text-[13px] font-medium text-clay tabular">{split[i]?.range ?? 'No juz'}</span>
                   {!(includeMe && i === 0) && (
                     <button type="button" aria-label={`Remove ${name}`} onClick={() => setPeople((p) => p.filter((_, j) => j !== i - (includeMe ? 1 : 0)))}
@@ -134,12 +138,17 @@ export function CreateForm() {
                 </li>
               ))}
             </ul>
+            {twins.length > 0 && (
+              <p role="status" className="mt-2 rounded-2xl bg-clay-tint px-4 py-3 text-[14px] leading-snug text-clay-deep">
+                You’ve added {twins.length === 1 ? <>two people called <bdi className="font-medium">{twins[0]}</bdi></> : <>the same name more than once ({twins.map((t, i) => <span key={t}>{i > 0 && ', '}<bdi className="font-medium">{t}</bdi></span>)})</>}. Add a surname or initial so each can tell which place is theirs.
+              </p>
+            )}
             <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-paper-2/70 px-4 py-3">
               <span className="text-[15px]">Include me in the split</span>
               <input type="checkbox" checked={includeMe} onChange={(e) => setIncludeMe(e.target.checked)} className="peer sr-only" />
               <span aria-hidden className="relative h-6 w-10 rounded-full bg-line-2 transition-colors peer-checked:bg-olive after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 peer-focus-visible:shadow-[0_0_0_2px_var(--color-ink)]" />
             </label>
-            <fieldset className="mt-4">
+            <fieldset className="mt-4 min-w-0">
               <legend className="px-1 text-[13px] font-medium text-ink-3">If someone hasn’t joined within</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {DEADLINES.map((d) => (
@@ -158,7 +167,7 @@ export function CreateForm() {
         )}
       </section>
 
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="mb-2 px-1 text-[13px] font-medium text-ink-3">Aim to finish by</legend>
         <div className="flex flex-col gap-2">
           {targets.map((t) => {

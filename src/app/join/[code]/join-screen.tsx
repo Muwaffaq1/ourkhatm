@@ -1,12 +1,13 @@
 'use client';
 import { use, useEffect, useState } from 'react';
+import { BandNote, titleSize } from '@/components/note';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BandArt } from '@/components/band-art';
 import { Avatar, Button, Chip, Field, Medal, Spinner, Wordmark, buttonClass, cn, inputClass } from '@/components/ui';
 import { ensureSession, errorMessage, getOpenPlaces, getPreview, rpc, type OpenPlace, type Preview } from '@/lib/khatm/client';
 import { TILE } from '@/lib/juz';
-import { plural, targetText } from '@/lib/format';
+import { plural, shortName, targetText } from '@/lib/format';
 
 export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
@@ -52,7 +53,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   if (preview === null) {
     return (
       <Shell>
-        <Message title="This link doesn’t open a circle" body="It may have been mistyped or the circle was archived. Ask whoever sent it for a fresh link." />
+        <Message title="This link doesn’t open a circle" body="It may have been mistyped or the circle was deleted. Ask whoever sent it for a fresh link." />
         <Link href="/create" className={buttonClass('secondary', 'md', 'mt-6 self-start')}>Start your own circle</Link>
       </Shell>
     );
@@ -70,8 +71,8 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
           <Chip lead={preview.organiser_name ? <Avatar name={preview.organiser_name} colors={{ solid: '#ffffff', on: '#141414' }} size={22} ring={false} /> : undefined}>
             {preview.organiser_name ? `${preview.organiser_name} invited you` : 'You’re invited'}
           </Chip>
-          <h1 className="mx-auto mt-4 max-w-[18ch] font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{preview.name}</h1>
-          {preview.description && <p className="mx-auto mt-2 max-w-[34ch] text-[15px] leading-relaxed text-white/65">{preview.description}</p>}
+          <h1 dir="auto" className={cn('mx-auto mt-4 max-w-[20ch] font-display leading-[1.05] font-semibold tracking-[-0.03em] text-balance break-words', titleSize(preview.name))}>{preview.name}</h1>
+          {preview.description && <BandNote text={preview.description} />}
           <p className="mt-3 text-[14px] text-white/65">{plural(preview.participants, 'person', 'people')}{target && <> · {target}</>}</p>
         </div>
       </div>
@@ -91,7 +92,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
         ) : (
           <form onSubmit={join} noValidate className="mt-6 flex flex-col gap-3 text-left">
             {places.length > 0 && pick !== 'new' && (
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="mb-2 px-1 text-[13px] font-medium text-ink-3">Are you one of these?</legend>
                 <div className="flex flex-col gap-1.5">
                   {places.map((p) => {
@@ -101,7 +102,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
                         className={cn('flex items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-150',
                           on ? 'bg-card shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2/70 hover:bg-sand/70')}>
                         <Avatar name={p.display_name} colors={{ solid: on ? TILE.solid : TILE.tint, on: on ? '#fff' : TILE.deep }} size={34} ring={false} />
-                        <span className="min-w-0 flex-1 truncate font-medium">{p.display_name}</span>
+                        <span className="min-w-0 flex-1 font-medium break-words line-clamp-3"><bdi>{p.display_name}</bdi></span>
                         <span className="shrink-0 text-[13px] text-ink-3 tabular">{juzRange(p.juz)}</span>
                       </button>
                     );
@@ -121,7 +122,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
               <button type="button" onClick={() => setPick(null)} className="text-left text-[13px] text-ink-3 underline underline-offset-4 hover:text-ink">Back to the list</button>
             )}
             <Button type="submit" size="lg" disabled={busy || (places.length > 0 && pick === null)} className="mt-1">
-              {busy ? <><Spinner /> Joining</> : (() => { const p = places.find((x) => x.member_id === pick); return p ? `Join as ${p.display_name.split(/\s+/)[0]}` : 'Join the circle'; })()}
+              {busy ? <><Spinner /> Joining</> : (() => { const p = places.find((x) => x.member_id === pick); return p ? `Join as ${shortName(p.display_name)}` : 'Join the circle'; })()}
             </Button>
           </form>
         )}

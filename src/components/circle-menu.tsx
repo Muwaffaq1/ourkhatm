@@ -5,7 +5,7 @@ import { Calendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
 import { Avatar, Button, Field, Spinner, cn, inputClass } from '@/components/ui';
 import { personHue } from '@/lib/juz';
-import { targetText } from '@/lib/format';
+import { shortName, targetText } from '@/lib/format';
 import { errorMessage, rpc, type Circle, type Member } from '@/lib/khatm/client';
 
 type Action = 'edit' | 'delete' | 'leave' | 'handover';
@@ -175,7 +175,7 @@ function DeleteSheet({ open, onOpenChange, circle, readers, completed, onDone }:
     <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); onOpenChange(o); } }} initialFocus={safe} overline="Delete circle" title={`Delete “${circle.name}”?`}
       description="This removes the circle for everyone. It can’t be undone.">
       <ul className="flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
-        <li className="flex gap-2.5"><Dot />Its {readers === 1 ? '1 reader loses' : `${readers} readers lose`} access, and the invite link stops working.</li>
+        <li className="flex gap-2.5"><Dot />{readers > 1 ? `${readers - 1 === 1 ? 'The 1 other reader loses' : `The ${readers - 1} other readers lose`} access, and the invite link stops working.` : 'The invite link stops working.'}</li>
         <li className="flex gap-2.5"><Dot />The progress goes with it{completed > 0 ? `, including the ${completed} juz already read` : ''}, along with the activity and reminders.</li>
       </ul>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
@@ -238,7 +238,7 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
     try { await rpc('hand_over_circle', { p_circle: circle.id, p_member: chosen.id, p_leave: true }); onDone(); }
     catch (err) { setError(errorMessage(err)); setBusy(false); }
   };
-  const first = (m: Member) => m.display_name.split(/\s+/)[0];
+  const first = (m: Member) => shortName(m.display_name);
   const list = myOpenJuz.length === 1 ? `Juz ${myOpenJuz[0]}` : `Juz ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
 
   return (
@@ -255,7 +255,7 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
         </div>
       ) : (
         <div className="pb-6">
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="sr-only">Choose the new organiser</legend>
             <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto p-0.5">
               {others.map((m) => {
@@ -266,7 +266,7 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
                       on ? 'bg-paper-2 shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-card shadow-[0_0_0_1px_var(--color-line-2)] hover:shadow-[0_0_0_1px_var(--color-ink-3)]')}>
                     <input type="radio" name="heir" value={m.id} checked={on} onChange={() => setHeir(m.id)} className="sr-only" />
                     <Avatar name={m.display_name} colors={personHue(m.id)} size={34} ring={false} />
-                    <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-ink">{m.display_name}</span>
+                    <span className="min-w-0 flex-1 text-[16px] font-medium text-ink break-words line-clamp-3"><bdi>{m.display_name}</bdi></span>
                     <span aria-hidden className={cn('grid size-5 place-items-center rounded-full', on ? 'bg-ink' : 'shadow-[0_0_0_1.5px_var(--color-ink-3)]')}>
                       {on && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                     </span>

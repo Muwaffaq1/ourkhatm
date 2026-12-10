@@ -1,3 +1,4 @@
+import { shortName } from '@/lib/format';
 /**
  * The shareable khatm card: a 1080×1350 portrait image (fits WhatsApp, Instagram and
  * Status), drawn on a canvas in the browser in the app's own look: the dark band, the gold
@@ -55,7 +56,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, lines = 
 }
 
 function readBy(names: string[]) {
-  const first = names.map((n) => n.split(/\s+/)[0]);
+  const first = names.map((n) => shortName(n));
   if (first.length === 0) return '';
   if (first.length <= 2) return `Read by ${first.join(' and ')}`;
   if (first.length === 3) return `Read by ${first[0]}, ${first[1]} and ${first[2]}`;

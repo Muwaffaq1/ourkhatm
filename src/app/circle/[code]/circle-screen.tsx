@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TextMorph } from 'torph/react';
 import { Celebration } from '@/components/celebration';
+import { BandNote, titleSize } from '@/components/note';
 import { CircleMenu } from '@/components/circle-menu';
 import { InviteSheet } from '@/components/invite-sheet';
 import { InstallApp } from '@/components/install-app';
@@ -14,7 +15,7 @@ import { Sheet } from '@/components/sheet';
 import { BandArt, Lantern } from '@/components/band-art';
 import { Avatar, BandHeader, Button, Chip, GOLD, GoldBadge, Medal, ShareOutIcon, Spinner, StarNumber, Wordmark, boxInputClass, buttonClass, cn } from '@/components/ui';
 import { JUZ, JUZ_NAMES, MINE, personHue, TILE } from '@/lib/juz';
-import { plural, targetText, timeAgo } from '@/lib/format';
+import { deadlineText, plural, shortName, targetText, timeAgo } from '@/lib/format';
 import { errorMessage, rpc, useCircle, type Activity, type Assignment, type CircleState, type Member } from '@/lib/khatm/client';
 
 type Ready = Extract<CircleState, { phase: 'ready' }>;
@@ -147,7 +148,7 @@ function Dashboard({
     setSelected(null);
     buzz(12);
     await rpc('assign_juz', { p_circle: circle.id, p_juz: n, p_member: member.id });
-    toast({ text: member.id === me?.id ? `Juz ${n} is yours.` : `Juz ${n} is now ${member.display_name.split(/\s+/)[0]}’s.` });
+    toast({ text: member.id === me?.id ? `Juz ${n} is yours.` : `Juz ${n} is now ${shortName(member.display_name)}’s.` });
   });
 
   const myReminders = reminders.filter((r) => me && r.recipient_id === me.id && !r.read_at);
@@ -191,8 +192,8 @@ function Dashboard({
             </Chip>
           );
         })()}
-        <h1 className="mx-auto mt-4 max-w-[18ch] font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.03em] sm:text-[40px]">{circle.name}</h1>
-        {circle.description && <p className="mx-auto mt-2 max-w-[34ch] text-[15px] leading-relaxed text-white/65">{circle.description}</p>}
+        <h1 dir="auto" className={cn('mx-auto mt-4 max-w-[20ch] font-display leading-[1.05] font-semibold tracking-[-0.03em] text-balance break-words', titleSize(circle.name))}>{circle.name}</h1>
+        {circle.description && <BandNote text={circle.description} />}
         <div className="mt-4 flex items-center justify-center gap-2.5">
           <div className="flex items-center">
             {/* Only people who have joined, solid, ringed in the band colour; the rest are a count. */}
@@ -223,7 +224,7 @@ function Dashboard({
               {circle.join_deadline && !invitedWithJuz.length
                 ? 'Their juz were shared out to everyone who joined. They can still join with the link and help with open juz.'
                 : circle.join_deadline
-                ? `If they haven’t joined by ${new Date(circle.join_deadline).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, their juz will be shared out to everyone who has.`
+                ? `If they haven’t joined by ${deadlineText(circle.join_deadline)}, their juz will be shared out to everyone who has.`
                 : 'Send the link again so they can tap their name.'}
             </p>
           </div>
@@ -449,7 +450,7 @@ function JuzSheet({
                   className="flex w-full items-center gap-3 rounded-[18px] bg-paper-2/70 px-3 py-2.5 text-left transition-[background-color,transform] duration-150 hover:bg-sand/70 active:scale-[0.98] disabled:opacity-50">
                   <Avatar name={m.display_name} colors={personHue(m.id)} size={36} ring={false} className={cn(m.status === 'invited' && 'opacity-45')} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{m.display_name}{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}</span>
+                    <span className="block font-medium break-words line-clamp-3"><bdi>{m.display_name}</bdi>{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}</span>
                     <span className="block truncate text-[13px] text-ink-3">{sub}</span>
                   </span>
                   <span aria-hidden className="text-ink-3">→</span>
@@ -464,13 +465,15 @@ function JuzSheet({
     );
   }
 
-  const status = j.status === 'completed' ? 'Completed' : j.status === 'in_progress' ? 'Being read' : 'Open';
-  const reader = mine ? 'You' : owner ? `${owner.display_name}${owner.status === 'invited' ? ' (invited)' : ''}` : '—';
+  const status = j.status === 'completed' ? 'Completed' : j.status === 'in_progress' ? (owner?.status === 'invited' ? 'Waiting' : 'Being read') : 'Open';
+  const reader = mine ? 'You' : owner ? owner.display_name : '—';
   const when = j.status === 'completed' && j.completed_at ? timeAgo(j.completed_at) : j.status === 'in_progress' && j.claimed_at ? timeAgo(j.claimed_at) : '—';
 
-  let title: string, description: string, body: React.ReactNode;
+  let title: React.ReactNode, description: React.ReactNode, body: React.ReactNode;
+  // Names sit in their own direction, so an Arabic name doesn't reorder the sentence around it.
+  const who = (m?: Member) => (m ? <bdi>{m.display_name}</bdi> : null);
   if (!circleActive) {
-    title = j.status === 'completed' ? 'Completed' : 'Not read'; description = j.status === 'completed' ? `Completed by ${mine ? 'you' : owner?.display_name ?? 'a reader'}.` : 'This khatm is complete.';
+    title = j.status === 'completed' ? 'Completed' : 'Not read'; description = j.status === 'completed' ? <>Completed by {mine ? 'you' : who(owner) ?? 'a reader'}.</> : 'This khatm is complete.';
     body = <Button variant="secondary" className="w-full" onClick={onClose}>Close</Button>;
   } else if (j.status === 'available') {
     title = 'Claim this juz?'; description = 'Your name will show on it so the circle knows you’re reading it. You can release it later.';
@@ -492,7 +495,7 @@ function JuzSheet({
       </div>
     );
   } else if (j.status === 'in_progress' && owner?.status === 'invited') {
-    title = `Waiting for ${owner.display_name}`; description = `This juz is set aside for ${owner.display_name}, who hasn’t joined yet.`;
+    title = <>Waiting for {who(owner)}</>; description = <>This juz is set aside for {who(owner)}, who hasn’t joined yet.</>;
     body = (
       <div className="grid gap-2.5">
         {assignButton}
@@ -501,7 +504,7 @@ function JuzSheet({
       </div>
     );
   } else if (j.status === 'in_progress') {
-    title = `${owner?.display_name ?? 'Someone'} is reading this`; description = 'You can read along any time.';
+    title = <>{who(owner) ?? 'Someone'} is reading this</>; description = 'You can read along any time.';
     body = (
       <div className="grid gap-2.5">
         <Link href={`/read/${n}?circle=${code}`} className={buttonClass('secondary', 'lg')}>Read along</Link>
@@ -511,7 +514,7 @@ function JuzSheet({
       </div>
     );
   } else {
-    title = 'Completed, alhamdulillah'; description = `${mine ? 'You' : owner?.display_name ?? 'A reader'} finished ${JUZ_NAMES[n - 1]}${j.completed_at ? ` ${timeAgo(j.completed_at)}` : ''}.`;
+    title = 'Completed, alhamdulillah'; description = <>{mine ? 'You' : who(owner) ?? 'A reader'} finished {JUZ_NAMES[n - 1]}{j.completed_at ? ` ${timeAgo(j.completed_at)}` : ''}.</>;
     body = (
       <div className="grid gap-2.5">
         {mine && <Button variant="secondary" disabled={busy} onClick={() => onUncomplete(n)}>Undo, I’m still reading</Button>}
@@ -522,10 +525,10 @@ function JuzSheet({
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} overline={`Juz ${n} · ${JUZ_NAMES[n - 1]}`} title={title} description={description}>
-      <dl className="-mt-1 mb-6 grid grid-cols-3 divide-x divide-line rounded-[18px] bg-paper-2/70 py-3 text-center">
-        <div className="px-2"><dt className="text-[12px] text-ink-3">Status</dt><dd className="mt-0.5 truncate text-[15px] font-medium">{status}</dd></div>
-        <div className="px-2"><dt className="text-[12px] text-ink-3">Reader</dt><dd className="mt-0.5 truncate text-[15px] font-medium">{reader}</dd></div>
-        <div className="px-2"><dt className="text-[12px] text-ink-3">{j.status === 'completed' ? 'Finished' : 'Claimed'}</dt><dd className="mt-0.5 truncate text-[15px] font-medium">{when}</dd></div>
+      <dl className="-mt-1 mb-6 grid grid-cols-[auto_minmax(0,1fr)_auto] divide-x divide-line rounded-[18px] bg-paper-2/70 py-3 text-center">
+        <div className="px-3"><dt className="text-[12px] text-ink-3">Status</dt><dd className="mt-0.5 text-[15px] leading-snug font-medium break-words">{status}</dd></div>
+        <div className="px-2"><dt className="text-[12px] text-ink-3">Reader</dt><dd className="mt-0.5 text-[15px] leading-snug font-medium break-words line-clamp-2"><bdi>{reader}</bdi></dd></div>
+        <div className="px-3"><dt className="text-[12px] text-ink-3">{j.status === 'completed' ? 'Finished' : 'Claimed'}</dt><dd className="mt-0.5 text-[15px] leading-snug font-medium break-words">{when}</dd></div>
       </dl>
       {body}
     </Sheet>
@@ -549,7 +552,7 @@ function Readers({
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar name={m.display_name} colors={personHue(m.id)} size={36} ring={false} className={cn(m.status === 'invited' && 'opacity-45')} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{m.display_name}{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}{m.role === 'organiser' && <span className="ml-1.5 rounded-full bg-olive-tint px-1.5 py-0.5 text-[11px] font-medium text-olive">Organiser</span>}</p>
+                <p className="font-medium break-words line-clamp-3"><bdi>{m.display_name}</bdi>{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}{m.role === 'organiser' && <span className="ml-1.5 rounded-full bg-olive-tint px-1.5 py-0.5 text-[11px] font-medium text-olive">Organiser</span>}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {m.status === 'invited' && <span className="text-[13px] text-ink-3">Hasn’t joined yet ·</span>}
                   {theirs.length === 0 && <span className="text-[13px] text-ink-3">No juz yet</span>}
@@ -670,7 +673,7 @@ function NudgeSheet({ target, onClose, onSend, busy }: { target: { member: Membe
   const [draft, setDraft] = useState<{ key: string; text: string }>({ key: '', text: '' });
   if (!t) return null;
   const key = `${t.member.id}:${t.juz}`;
-  const fallback = `Assalamu alaikum ${t.member.display_name.split(/\s+/)[0]}, a gentle reminder about juz ${t.juz}. May Allah make it easy for you.`;
+  const fallback = `Assalamu alaikum ${shortName(t.member.display_name)}, a gentle reminder about juz ${t.juz}. May Allah make it easy for you.`;
   const text = draft.key === key ? draft.text : fallback;
   return (
     <Sheet open={t.open} onOpenChange={(o) => !o && onClose()} title={`Nudge ${t.member.display_name}`} description="They’ll see this the next time they open the circle. Only they can see it, and you can send one a day.">

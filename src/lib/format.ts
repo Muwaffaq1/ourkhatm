@@ -18,3 +18,38 @@ export function timeAgo(iso: string) {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A deadline people can act on: "13:33 today", "Sat 13:33" within the week,
+ * and with the date beyond that ("Sat 9 Jan, 13:33"), so a weekday never means
+ * a Saturday weeks away.
+ */
+export function deadlineText(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const days = (d.getTime() - now.getTime()) / 864e5;
+  if (d.toDateString() === now.toDateString()) return `${time} today`;
+  if (days > 0 && days < 6) return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  const date = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+  return `${date}, ${time}`;
+}
+
+/**
+ * The name to use when space is short: the first name, keeping the words that
+ * belong with it ("Abdul Rahman", "عبد الرحمن", "Umm Kulthum", "Dr. Ibrahim"),
+ * since "Abdul" or "عبد" alone isn't the person's name.
+ */
+const JOINED = new Set(['abd', 'abdul', 'abdel', 'abdur', 'abdus', 'abdi', 'abu', 'abou', 'umm', 'um', 'ibn', 'bin', 'bint', 'al', 'el',
+  'dr', 'dr.', 'imam', 'sheikh', 'shaykh', 'ustadh', 'ustadha', 'hajj', 'hajji', 'hajjah', 'haji', 'sister', 'brother', 'auntie', 'aunty', 'uncle',
+  'عبد', 'أبو', 'ابو', 'أم', 'ام', 'بن', 'بنت', 'الشيخ', 'شيخ']);
+
+export function shortName(name: string) {
+  // Leading emoji or symbols ("🌙 Maryam") aren't the name.
+  const all = name.trim().split(/\s+/).filter(Boolean);
+  const from = all.findIndex((w) => /\p{L}/u.test(w));
+  const words = from > 0 ? all.slice(from) : all;
+  if (words.length <= 1) return words[0] ?? name;
+  let i = 0;
+  while (i < words.length - 1 && JOINED.has(words[i].toLocaleLowerCase())) i++;
+  return words.slice(0, i + 1).join(' ');
+}

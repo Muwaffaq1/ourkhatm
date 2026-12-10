@@ -10,6 +10,7 @@ import { Avatar, Button, Chip, Medal, buttonClass } from './ui';
 import { CheckIcon } from './juz-grid';
 import { Sheet } from './sheet';
 import { drawKhatmCard } from '@/lib/khatm-card';
+import { shortName } from '@/lib/format';
 
 type Dua = { key: string; arabic: string; translation: string; transliteration: string };
 
@@ -26,7 +27,7 @@ function useDua() {
 }
 
 function readBy(members: Member[]) {
-  const names = members.map((m) => m.display_name.split(/\s+/)[0]);
+  const names = members.map((m) => shortName(m.display_name));
   if (names.length <= 2) return `Read by ${names.join(' and ')}`;
   return `Read by ${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }

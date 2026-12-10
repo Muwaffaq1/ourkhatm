@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { personHue } from '@/lib/juz';
 import type { Member } from '@/lib/khatm/client';
-import { plural, targetText } from '@/lib/format';
+import { plural, shortName, targetText } from '@/lib/format';
 import { Confetti } from './confetti';
 import { Avatar, Button } from './ui';
 
@@ -24,7 +24,7 @@ export function JoinWelcome({
 }) {
   const reduce = useReducedMotion();
   const others = members.filter((m) => m.id !== me.id).slice(-5);
-  const first = me.display_name.split(/\s+/)[0];
+  const first = shortName(me.display_name);
   const target = targetText(targetLabel, targetDate);
   const button = useRef<HTMLButtonElement>(null);
 
