@@ -1,0 +1,151 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabaseBrowser } from '@/lib/supabase/client';
+import { Avatar, Button, Field, buttonClass, cn, inputClass } from '@/components/ui';
+import { CheckIcon } from '@/components/juz-grid';
+import { plural, targetText } from '@/lib/format';
+import { personHue } from '@/lib/juz';
+
+type Member = { id: string; user_id: string | null; display_name: string; role: string; status: string; joined_at: string };
+type Row = {
+  id: string; circle_id: string; role: string;
+  circles: {
+    name: string; invite_code: string; status: string; target_label: string | null; target_date: string | null;
+    circle_members: Member[];
+    juz_assignments: { juz_number: number; status: string; participant_id: string | null }[];
+  } | null;
+};
+
+export function CirclesList() {
+  const [rows, setRows] = useState<Row[] | null>();
+  const [today] = useState(() => new Date(new Date().toDateString()).getTime());
+
+  useEffect(() => {
+    (async () => {
+      const s = supabaseBrowser();
+      const { data: session } = await s.auth.getSession();
+      if (!session.session) return setRows([]);
+      const { data, error } = await s
+        .from('circle_members')
+        .select('id, circle_id, role, circles(name, invite_code, status, target_label, target_date, circle_members(id, user_id, display_name, role, status, joined_at), juz_assignments(juz_number, status, participant_id))')
+        .eq('user_id', session.session.user.id)
+        .eq('status', 'active')
+        .order('joined_at', { ascending: false });
+      setRows(error ? null : ((data ?? []) as unknown as Row[]));
+    })();
+  }, []);
+
+  if (rows === undefined) {
+    return <div className="mt-8 grid animate-pulse gap-3" aria-busy="true" aria-label="Loading your circles">{[0, 1].map((i) => <div key={i} className="h-28 rounded-[24px] bg-paper-2" />)}</div>;
+  }
+  if (rows === null) return <p className="mt-6 text-ink-2">Your circles couldn’t load. Check your connection and refresh.</p>;
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-[26px] bg-card p-6 shadow-[var(--shadow-pop)]">
+        <p className="font-display text-xl font-semibold">No circles on this device yet</p>
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">Start one, open an invite link someone sent you, or restore your circles with a recovery code.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/create" className={buttonClass('primary')}>Start a khatm</Link>
+          <Link href="/recover" className={buttonClass('secondary')}>Use a recovery code</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+      {rows.filter((r) => r.circles).map((r) => <CircleCard key={r.circle_id} row={r} today={today} />)}
+    </ul>
+  );
+}
+
+/** One circle at a glance: progress, who's in it, the deadline, and where your own juz stands. */
+function CircleCard({ row, today }: { row: Row; today: number }) {
+  const c = row.circles!;
+  const joined = c.circle_members.filter((m) => m.status === 'active').sort((a, b) => a.joined_at.localeCompare(b.joined_at));
+  const invited = c.circle_members.filter((m) => m.status === 'invited').length;
+  const organiser = joined.find((m) => m.role === 'organiser');
+  const done = c.juz_assignments.filter((j) => j.status === 'completed').length;
+  const open = c.juz_assignments.filter((j) => j.status === 'available').length;
+  const mine = c.juz_assignments.filter((j) => j.participant_id === row.id).sort((a, b) => a.juz_number - b.juz_number);
+  const complete = c.status === 'completed';
+
+  const target = targetText(c.target_label, c.target_date);
+  const days = c.target_date ? Math.round((new Date(`${c.target_date}T00:00:00`).getTime() - today) / 86_400_000) : null;
+  const due = complete || days === null ? null : days < 0 ? 'past the date' : days === 0 ? 'today' : days === 1 ? '1 day left' : `${days} days left`;
+
+  const myDoneCount = mine.filter((j) => j.status === 'completed').length;
+  const myAllDone = mine.length > 0 && myDoneCount === mine.length;
+  const myLabel = mine.length === 1 ? `Juz ${mine[0].juz_number}` : `Your ${mine.length} juz`;
+
+  return (
+    <li className="min-w-0">
+      <Link href={`/circle/${c.invite_code}`} className="hover-lift block rounded-[24px] bg-card p-5 shadow-[var(--shadow-pop)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate font-display text-xl font-semibold">{c.name}</p>
+            <p className="mt-0.5 truncate text-[13px] text-ink-3">
+              {row.role === 'organiser' ? 'You started this' : organiser ? `Started by ${organiser.display_name}` : 'Reader'}
+              {target && ` · ${target.replace(/ · .*$/, '')}`}
+              {due && <span className={cn(days !== null && days <= 3 && 'font-medium text-ink')}> · {due}</span>}
+            </p>
+          </div>
+          {complete
+            ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white"><CheckIcon className="size-3" />Khatm</span>
+            : <span className="shrink-0 text-[15px] font-semibold tabular">{done}<span className="font-normal text-ink-3">/30</span></span>}
+        </div>
+
+        <div aria-hidden className="mt-4 h-1.5 overflow-hidden rounded-full bg-paper-2">
+          <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(done ? 3 : 0, (done / 30) * 100)}%` }} />
+        </div>
+        {!complete && (
+          <p className="mt-2 text-[13px] text-ink-3 tabular">
+            {30 - done} juz to go{open > 0 && <> · <span className="font-medium text-ink-2">{open} unclaimed</span></>}
+          </p>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 border-t border-line pt-4">
+          <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center">
+              {joined.slice(0, 4).map((m) => <Avatar key={m.id} name={m.display_name} colors={personHue(m.id)} size={26} ring={false} className="-ml-2 shadow-[0_0_0_2px_var(--color-card)] first:ml-0" />)}
+              {joined.length > 4 && <span className="-ml-2 grid h-[26px] min-w-[26px] place-items-center rounded-full bg-paper-2 px-1.5 text-[11px] font-semibold text-ink-2 shadow-[0_0_0_2px_var(--color-card)] tabular">+{joined.length - 4}</span>}
+            </div>
+            <span className="whitespace-nowrap text-[13px] text-ink-2">{plural(joined.length, 'reader')}{invited > 0 && <span className="text-ink-3"> · {invited} invited</span>}</span>
+          </div>
+          {/* Your own part, the thing you most need to know before opening it. */}
+          {complete ? null
+            : myAllDone ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper-2 px-2.5 py-1 text-[12px] font-semibold text-ink-2"><CheckIcon className="size-3" />{myLabel} done</span>
+            : mine.length > 0 ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white tabular"><span className="size-1.5 rounded-full bg-white" />{myLabel}{mine.length > 1 ? ` · ${myDoneCount} done` : ' · reading'}</span>
+            : <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">No juz yet</span>}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+/** Accepts a full invite link or just the code. */
+export function JoinByLink() {
+  const router = useRouter();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string>();
+  const go = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = value.trim().match(/(?:\/join\/|\/circle\/)?([A-Za-z0-9_-]{8,})\/?$/)?.[1];
+    if (!code) return setError('Paste the invite link you were sent.');
+    router.push(`/join/${code}`);
+  };
+  return (
+    <section id="join" aria-labelledby="join-title" className="mt-12 scroll-mt-6 lg:max-w-[512px]">
+      <h2 id="join-title" className="font-display text-2xl font-semibold">Join a circle</h2>
+      <form onSubmit={go} noValidate className="mt-4 flex flex-col gap-3">
+        <Field id="invite" label="Invite link" hint="Paste the link someone shared with you." error={error}>
+          <input id="invite" value={value} onChange={(e) => { setValue(e.target.value); setError(undefined); }} inputMode="url" autoComplete="off" placeholder="ourkhatm…/join/…"
+            className={inputClass} aria-invalid={!!error} aria-describedby={error ? 'invite-error' : 'invite-hint'} />
+        </Field>
+        <Button type="submit" variant="secondary">Open invite</Button>
+      </form>
+    </section>
+  );
+}

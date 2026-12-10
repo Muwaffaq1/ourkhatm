@@ -1,0 +1,36 @@
+'use client';
+import * as Dialog from '@radix-ui/react-dialog';
+import { cn } from './ui';
+
+/** Floating sheet on phones (4px from the edges, fully rounded), centred card on wider screens. */
+export function Sheet({
+  open, onOpenChange, title, description, children, className, accent, overline,
+}: {
+  overline?: React.ReactNode;
+  open: boolean; onOpenChange: (o: boolean) => void; title: React.ReactNode; description?: React.ReactNode;
+  children: React.ReactNode; className?: string; accent?: React.CSSProperties;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-[rgb(23_37_31/0.42)]" />
+        <Dialog.Content
+          style={accent}
+          className={cn(
+            'sheet fixed inset-x-1 bottom-1 z-50 mx-auto max-w-[480px] rounded-[28px] bg-card px-6 pt-3 safe-b shadow-[var(--shadow-pop)] outline-none',
+            'sm:bottom-auto sm:top-1/2 sm:rounded-[28px] sm:pb-6',
+            className,
+          )}
+        >
+          <div aria-hidden className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line sm:hidden" />
+          {overline && <p className="mb-1.5 text-[13px] font-medium text-ink-3">{overline}</p>}
+          <Dialog.Title className="font-display text-[26px] leading-tight font-semibold tracking-[-0.01em] text-ink">{title}</Dialog.Title>
+          {description ? <Dialog.Description className="mt-2 text-[15px] leading-relaxed text-ink-2">{description}</Dialog.Description> : <Dialog.Description className="sr-only">Dialog</Dialog.Description>}
+          <div className="mt-5">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export const SheetClose = Dialog.Close;

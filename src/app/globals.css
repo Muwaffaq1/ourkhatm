@@ -1,26 +1,133 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* The Madinah mushaf typeface from the King Fahd Glorious Qur'an Printing Complex, served
+   unmodified as its licence requires (free to use and distribute, not to alter). Its text
+   must be in the QPC Hafs encoding, which the Quran Foundation API's text_qpc_hafs gives. */
+@font-face {
+  font-family: "KFGQPC Hafs";
+  src: url("/fonts/kfgqpc-hafs-v30.ttf") format("truetype");
+  font-display: swap;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/*
+ * ourkhatm: black, white and greys. One ink does everything; pastels only for people.
+ */
+@theme {
+  --leading-relaxed: 1.55;
+  --color-paper: #f7f7f5;
+  --color-paper-2: #efefec;
+  --color-card: #ffffff;
+  --color-ink: #141414;
+  --color-ink-2: #52504d;
+  --color-ink-3: #8c8984;
+  --color-line: #ebeae6;
+  --color-line-2: #dcdad5;
+  /* The one colour: progress in the grid, highlights and selection. */
+  --color-clay: #141414;
+  --color-clay-deep: #000000;
+  --color-clay-tint: #ecebe8;
+  --color-clay-line: #d4d3ce;
+  --color-clay-on: #ffffff;
+  /* Yours and your actions: ink. */
+  --color-olive: #141414;
+  --color-olive-tint: #efefec;
+  --color-sand: #e6e5e1;
+  --color-danger: #c2362b;
+
+  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-quran: "KFGQPC Hafs", "KFGQPC HAFS Uthmanic Script", serif;
+
+  --radius-tile: 18px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-card: 0 0 0 1px rgb(20 20 20 / 0.06), 0 1px 2px rgb(20 20 20 / 0.04);
+  --shadow-pop: 0 0 0 1px rgb(20 20 20 / 0.06), 0 12px 32px -12px rgb(20 20 20 / 0.22);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  /* Full-width bands reach past the page column; nothing should scroll sideways because of them. */
+  html { overflow-x: clip; }
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    /* Inter is drawn loose for small sizes; pull body text in to sit with the tight headings. */
+    letter-spacing: -0.014em;
+  }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; }
+  p { text-wrap: pretty; }
+  button, [role="button"] { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  :focus-visible { outline: 2.5px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
+  /* Inputs at 16px so iOS doesn't zoom the page. */
+  input, textarea, select { font-size: max(16px, 1rem); }
+  ::selection { background: var(--color-clay-tint); }
+  /* Stop the browser's yellow/blue autofill fill inside our text boxes. */
+  input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--color-card) inset;
+    caret-color: var(--color-ink);
+    transition: background-color 9999s;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .quran { font-family: var(--font-quran); direction: rtl; line-height: 2.3; font-feature-settings: normal; }
+  .safe-b { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .safe-t { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+  /* Paper grain: a quiet texture under everything, never on top of text. */
+  .grain { }
+  /* Dark header band: plain, with a soft glow from above. Motifs are drawn by <BandArt>. */
+  .hero-band {
+    background:
+      radial-gradient(ellipse 70% 45% at 50% 0%, rgb(255 255 255 / 0.07), transparent 70%),
+      linear-gradient(180deg, #1b1b1b, #0f0f0f);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift { transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+  .hover-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
+}
+
+@keyframes shimmer-once {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--tile) 60%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.shimmer-once { animation: shimmer-once 900ms var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* Sheet: slides up from the bottom on phones, scales in on desktop. */
+.sheet-overlay[data-state="open"] { animation: fade-in 240ms var(--ease-out); }
+.sheet-overlay[data-state="closed"] { animation: fade-out 180ms var(--ease-out); }
+.sheet[data-state="open"] { animation: sheet-in 420ms var(--ease-drawer); }
+.sheet[data-state="closed"] { animation: sheet-out 220ms var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(calc(100% + 8px)); } }
+@keyframes sheet-out { to { transform: translateY(calc(100% + 8px)); } }
+@media (min-width: 640px) {
+  .sheet { translate: 0 -50%; }
+  .sheet[data-state="open"] { animation: pop-in 260ms var(--ease-out); }
+  .sheet[data-state="closed"] { animation: pop-out 160ms var(--ease-out); }
+}
+@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.97); } }
+
+/* Breaks out of a centred column to the full window width (the dark bands). */
+@utility bleed {
+  margin-inline: calc(50% - 50vw);
 }

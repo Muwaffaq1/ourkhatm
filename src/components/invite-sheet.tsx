@@ -1,0 +1,80 @@
+'use client';
+import { useState } from 'react';
+import { TextMorph } from 'torph/react';
+import { Sheet } from './sheet';
+
+export function inviteUrl(code: string) {
+  return `${typeof window === 'undefined' ? '' : window.location.origin}/join/${code}`;
+}
+
+/** Share the circle: the link, then WhatsApp first because that’s where these links travel. */
+export function InviteSheet({
+  open, onOpenChange, code, circleName, fresh, invited = [],
+}: { open: boolean; onOpenChange: (o: boolean) => void; code: string; circleName: string; fresh?: boolean; invited?: string[] }) {
+  const [copied, setCopied] = useState(false);
+  const url = inviteUrl(code);
+  const message = invited.length
+    ? `Join our khatm “${circleName}”. Open the link and tap your name to get your juz: ${url}`
+    : `Join our khatm circle “${circleName}” and pick a juz to read: ${url}`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch { /* Clipboard blocked: the link is visible to copy by hand. */ }
+  };
+
+  const more = async () => {
+    if (!navigator.share) {
+      await navigator.clipboard.writeText(message).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+      return;
+    }
+    try { await navigator.share({ title: circleName, text: message }); } catch { /* dismissed */ }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={fresh ? 'Your circle is ready' : 'Invite your circle'}
+      description={invited.length
+        ? 'Post this one link in your group chat. Everyone opens it and taps their name to get their juz.'
+        : fresh ? 'Send this link to family and friends. Anyone who opens it can join with just their name.' : 'Anyone with this link can join with just their name.'}
+    >
+      {invited.length > 0 && (
+        <p className="mb-3 text-[13px] leading-snug text-ink-3">Waiting for <span className="text-ink-2">{invited.slice(0, 4).join(', ')}{invited.length > 4 ? ` and ${invited.length - 4} more` : ''}</span></p>
+      )}
+      <button type="button" onClick={copy} className="flex w-full items-center gap-3 rounded-2xl bg-paper-2 py-3 pr-3 pl-4 text-left transition-colors duration-150 hover:bg-sand/70" aria-label="Copy invite link">
+        <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2" title={url}>{url.replace(/^https?:\/\//, '')}</span>
+        <span className="shrink-0 text-[13px] font-medium text-clay" aria-live="polite"><TextMorph>{copied ? 'Copied' : 'Copy'}</TextMorph></span>
+      </button>
+      <div className="mt-5 grid grid-cols-3 gap-2 pb-3">
+        <ShareTarget label="WhatsApp" href={`https://wa.me/?text=${encodeURIComponent(message)}`}>
+          <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-current"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.6-.3z" /></svg>
+        </ShareTarget>
+        <ShareTarget label={copied ? 'Copied' : 'Copy link'} onClick={copy}>
+          <svg viewBox="0 0 24 24" aria-hidden className="size-6"><rect x="8" y="8" width="12" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
+        </ShareTarget>
+        <ShareTarget label="More" onClick={more}>
+          <svg viewBox="0 0 24 24" aria-hidden className="size-6"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6h14v-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </ShareTarget>
+      </div>
+    </Sheet>
+  );
+}
+
+function ShareTarget({ label, href, onClick, children }: { label: string; href?: string; onClick?: () => void; children: React.ReactNode }) {
+  const inner = (
+    <>
+      <span className="grid size-14 place-items-center rounded-full bg-clay-tint text-clay-deep transition-[transform,background-color] duration-150 group-hover:bg-clay group-hover:text-white group-active:scale-[0.94]">{children}</span>
+      <span className="text-[13px] text-ink-2">{label}</span>
+    </>
+  );
+  const cls = 'group flex flex-col items-center gap-2 rounded-2xl py-1 outline-offset-4';
+  return href
+    ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+    : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+}
