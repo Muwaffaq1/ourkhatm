@@ -23,17 +23,18 @@ function GoneNotice() {
   const search = useSearchParams();
   const router = useRouter();
   const [text] = useState(() => (search.get('deleted') ? 'Circle deleted.' : search.get('left') ? 'You left the circle.' : null));
-  const [shown, setShown] = useState(!!text);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!text) return;
     router.replace('/circles', { scroll: false });
-    const t = setTimeout(() => setShown(false), 3500);
-    return () => clearTimeout(t);
+    // The live region is on the page first and the text arrives after, so screen readers announce it.
+    const show = setTimeout(() => setShown(true), 100);
+    const hide = setTimeout(() => setShown(false), 4000);
+    return () => { clearTimeout(show); clearTimeout(hide); };
   }, [text, router]);
-  if (!text || !shown) return null;
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
-      <p className="rounded-full bg-[#141414] px-4 py-2.5 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">{text}</p>
+      {text && shown && <p className="rounded-full bg-[#141414] px-4 py-2.5 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">{text}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, use, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BandArt } from '@/components/band-art';
@@ -167,7 +168,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 h-[3px]">
         <div className="h-full rounded-r-full bg-[linear-gradient(90deg,#7d7b75,#e9e8e3_45%,#a9a7a1_70%,#f4f3ef)] transition-[width] duration-300 ease-out" style={{ width: `${progress.pct * 100}%` }} />
       </div>
-      <header className={cn('safe-t sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && '-translate-y-full')}>
+      <header onFocus={chrome.show} className={cn('on-dark safe-t sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && '-translate-y-full', chrome.instant && 'transition-none')}>
         <div className="mx-auto flex h-14 max-w-[720px] items-center gap-2 px-3">
           <Link href={circle ? `/circle/${circle}` : '/'} className="grid size-10 place-items-center rounded-full text-white/75 hover:bg-white/10 hover:text-white" aria-label={circle ? 'Back to your circle' : 'Home'}>
             <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -192,9 +193,9 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       {/* Tapping the text shows or hides the bars, as in a reading app. */}
       <main className={cn('mx-auto max-w-[720px]', prefs.view === 'page' ? 'px-1.5 pb-24 sm:px-5' : 'px-5 pb-36')} onClick={chrome.onTap}>
         {/* Switch between reading the page as in a printed mushaf and reading verse by verse. */}
-        <div role="tablist" aria-label="Reading view" className="relative z-10 mx-auto -mt-6 mb-2 grid max-w-[320px] grid-cols-2 rounded-full bg-card p-1 shadow-[var(--shadow-pop)]">
+        <div role="group" aria-label="Reading view" className="relative z-10 mx-auto -mt-6 mb-2 grid max-w-[320px] grid-cols-2 rounded-full bg-card p-1 shadow-[var(--shadow-pop)]">
           {([['verse', 'Verse by verse'], ['page', 'Page']] as const).map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={prefs.view === v} onClick={() => switchView(v)}
+            <button key={v} type="button" aria-pressed={prefs.view === v} onClick={() => switchView(v)}
               className={cn('h-10 rounded-full text-[14px] font-medium transition-colors duration-150', prefs.view === v ? 'bg-ink text-card' : 'text-ink-2 hover:text-ink')}>
               {label}
             </button>
@@ -235,7 +236,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
         )}
         {resume.notice && (
           <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-40 flex justify-center px-4">
-            <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#141414] py-1.5 pr-1.5 pl-4 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">
+            <div className="on-dark pointer-events-auto flex items-center gap-1 rounded-full bg-[#141414] py-1.5 pr-1.5 pl-4 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">
               <span>Picked up at page {resume.notice}</span>
               <button type="button" onClick={() => { resume.dismiss(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                 className="ml-2 rounded-full bg-white/12 px-3 py-1.5 text-[13px] font-medium hover:bg-white/20">Start of juz</button>
@@ -298,7 +299,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
         </div>
       </Sheet>
 
-      <div className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper from-55% via-paper/90 via-75% to-transparent px-4 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && 'translate-y-[calc(100%+8px)]', !circle && 'bg-none')}>
+      <div onFocus={chrome.show} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper from-55% via-paper/90 via-75% to-transparent px-4 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && 'translate-y-[calc(100%+8px)]', !circle && 'bg-none', chrome.instant && 'transition-none')}>
         {progress.page > 0 && (
           <p aria-live="off" className={cn('mx-auto w-fit text-center text-[12px] font-medium text-ink-3 tabular', circle ? 'mb-2.5' : 'pointer-events-auto rounded-full bg-card px-3 py-1.5 shadow-[var(--shadow-pop)]')}>
             Page {progress.page} · {progress.left === 0 ? 'last page of the juz' : `${progress.left} ${progress.left === 1 ? 'page' : 'pages'} left`}
@@ -468,12 +469,26 @@ function useImmersive() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   const onTap = useCallback((e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a,button,input,label,[role=tab]')) return;
+    if ((e.target as HTMLElement).closest('a,button,input,label')) return;
     if (window.getSelection()?.toString()) return;  // selecting text, not tapping
     setShown((v) => !v);
   }, []);
   const hide = useCallback(() => setShown(false), []);
-  return { shown, onTap, hide };
+  // Keyboard focus is never hidden behind a bar that slid away: Tab brings the bars back at once
+  // (no slide, so the browser doesn't scroll to reach them), and focus arriving any other way does too.
+  const [instant, setInstant] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      flushSync(() => { setInstant(true); setShown(true); });
+    };
+    const onPointer = () => setInstant(false);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onPointer); };
+  }, []);
+  const show = useCallback(() => setShown(true), []);
+  return { shown, onTap, hide, show, instant };
 }
 
 /** An eight-point star (the app's medal shape) centred at cx, cy. */

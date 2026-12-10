@@ -67,7 +67,11 @@
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; }
   p { text-wrap: pretty; }
   button, [role="button"] { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  :focus-visible { outline: 2.5px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 2.5px solid var(--focus-ring, var(--color-ink)); outline-offset: 2px; border-radius: 6px; }
+  /* On the dark band and dark bars the ink ring would vanish, so it turns white there. */
+  .hero-band, .on-dark { --focus-ring: #fff; }
+  /* Keyboard focus never lands under the sticky header. */
+  html { scroll-padding-top: 5.5rem; }
   /* Inputs at 16px so iOS doesn't zoom the page. */
   input, textarea, select { font-size: max(16px, 1rem); }
   ::selection { background: var(--color-clay-tint); }

@@ -97,10 +97,15 @@ function Dashboard({
   }, [circle.status]);
 
   const toastId = useRef(0);
+  const toastHeld = useRef(false);
+  const dismissToast = (id: number) => setToasts((all) => all.filter((x) => x.id !== id));
   const toast = (t: Omit<Toast, 'id'>) => {
     const id = ++toastId.current;
     setToasts((all) => [...all.slice(-1), { ...t, id }]);
-    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), t.action ? 6000 : 3500);
+    // Errors stay until dismissed. Others wait while the pointer or keyboard focus is on them.
+    if (t.tone === 'error') return;
+    const expire = () => { if (toastHeld.current) setTimeout(expire, 1500); else dismissToast(id); };
+    setTimeout(expire, t.action ? 8000 : 4000);
   };
 
   const run = async (fn: () => Promise<void>) => {
@@ -161,8 +166,8 @@ function Dashboard({
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[640px] px-4 pb-28 sm:px-6 lg:max-w-[1120px] lg:px-8">
-      <header className="safe-t bleed sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md">
+    <main className="mx-auto min-h-dvh max-w-[640px] px-4 pb-28 sm:px-6 lg:max-w-[1120px] lg:px-8">
+      <header className="on-dark safe-t bleed sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[640px] items-center justify-between px-4 sm:px-6 lg:max-w-[1120px] lg:px-8">
         <Wordmark href="/circles" className="text-white" />
         <div className="flex items-center gap-1.5">
@@ -320,8 +325,8 @@ function Dashboard({
         )}
       </AnimatePresence>
 
-      <Toasts toasts={toasts} dismiss={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
-    </div>
+      <Toasts toasts={toasts} dismiss={dismissToast} hold={(on) => { toastHeld.current = on; }} />
+    </main>
   );
 }
 
@@ -687,17 +692,23 @@ function NudgeSheet({ target, onClose, onSend, busy }: { target: { member: Membe
   );
 }
 
-function Toasts({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: number) => void }) {
+function Toasts({ toasts, dismiss, hold }: { toasts: Toast[]; dismiss: (id: number) => void; hold: (on: boolean) => void }) {
+  const reduce = useReducedMotion();
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div aria-live="polite" onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)} onFocus={() => hold(true)} onBlur={() => hold(false)} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <AnimatePresence>
         {toasts.map((t) => (
-          <motion.div key={t.id} layout initial={{ opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+          <motion.div key={t.id} layout initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
             role={t.tone === 'error' ? 'alert' : 'status'}
-            className={cn('pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-2xl py-3 pr-2 pl-4 text-[15px] shadow-[var(--shadow-pop)]', t.tone === 'error' ? 'bg-danger text-white' : 'bg-ink text-paper')}>
+            className={cn('on-dark pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-2xl py-3 pr-2 pl-4 text-[15px] shadow-[var(--shadow-pop)]', t.tone === 'error' ? 'bg-danger text-white' : 'bg-ink text-paper')}>
             <span className="flex-1">{t.text}</span>
             {t.action && (
               <button type="button" className="rounded-xl px-3 py-1.5 text-sm font-semibold text-sand hover:bg-white/10" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>
+            )}
+            {t.tone === 'error' && (
+              <button type="button" aria-label="Dismiss" className="grid size-9 shrink-0 place-items-center rounded-xl text-white/80 hover:bg-white/10 hover:text-white" onClick={() => dismiss(t.id)}>
+                <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              </button>
             )}
           </motion.div>
         ))}

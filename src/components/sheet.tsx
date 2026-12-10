@@ -1,5 +1,6 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useLayoutEffect, useRef } from 'react';
 import { cn } from './ui';
 
 /** Floating sheet on phones (4px from the edges, fully rounded), centred card on wider screens. */
@@ -12,6 +13,11 @@ export function Sheet({
   open: boolean; onOpenChange: (o: boolean) => void; title: React.ReactNode; description?: React.ReactNode;
   children: React.ReactNode; className?: string; accent?: React.CSSProperties;
 }) {
+  // These sheets open from state, not a Radix trigger, so remember what had focus and go back to it on close.
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement;
+  }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -19,6 +25,10 @@ export function Sheet({
         <Dialog.Content
           style={accent}
           onOpenAutoFocus={initialFocus ? (e) => { e.preventDefault(); initialFocus.current?.focus(); } : undefined}
+          onCloseAutoFocus={(e) => {
+            const el = opener.current;
+            if (el?.isConnected) { e.preventDefault(); el.focus({ preventScroll: true }); }
+          }}
           className={cn(
             'sheet fixed inset-x-1 bottom-1 z-50 mx-auto max-w-[480px] rounded-[28px] bg-card px-6 pt-3 safe-b shadow-[var(--shadow-pop)] outline-none',
             'sm:bottom-auto sm:top-1/2 sm:rounded-[28px] sm:pb-6',

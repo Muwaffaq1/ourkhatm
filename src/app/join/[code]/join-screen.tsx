@@ -62,7 +62,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   const target = targetText(preview.target_label, preview.target_date);
 
   return (
-    <div className="flex min-h-dvh flex-col pb-12">
+    <main className="flex min-h-dvh flex-col pb-12">
       {/* Dark band with the invitation; the join card and its medal sit over its edge. */}
       <div className="hero-band relative isolate overflow-hidden px-5 text-center text-white">
         <BandArt kind="arches" />
@@ -121,7 +121,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
             {pick === 'new' && places.length > 0 && (
               <button type="button" onClick={() => setPick(null)} className="text-left text-[13px] text-ink-3 underline underline-offset-4 hover:text-ink">Back to the list</button>
             )}
-            <Button type="submit" size="lg" disabled={busy || (places.length > 0 && pick === null)} className="mt-1">
+            <Button type="submit" size="lg" disabled={busy} className="mt-1">
               {busy ? <><Spinner /> Joining</> : (() => { const p = places.find((x) => x.member_id === pick); return p ? `Join as ${shortName(p.display_name)}` : 'Join the circle'; })()}
             </Button>
           </form>
@@ -130,7 +130,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
       {preview.status !== 'completed' && places.length === 0 && (
         <p className="mt-4 text-center text-[13px] text-ink-3">{preview.available > 0 ? `${plural(preview.available, 'juz', 'juz')} still open to claim` : 'Every juz is claimed. You can still join and follow along.'}</p>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -148,10 +148,10 @@ function juzRange(juz: number[]) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pb-12">
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pb-12">
       <div className="hero-band bleed relative isolate h-40 overflow-hidden px-5"><BandArt kind="arches" /><header className="safe-t flex h-16 items-center"><Wordmark className="text-white" /></header></div>
       <div className="relative -mt-16 flex flex-col">{children}</div>
-    </div>
+    </main>
   );
 }
 

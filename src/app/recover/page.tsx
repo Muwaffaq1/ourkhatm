@@ -7,12 +7,12 @@ export const metadata: Metadata = { title: 'Recovery code' };
 
 export default function RecoverPage() {
   return (
-    <div className="mx-auto min-h-dvh max-w-[520px] px-5 pb-16">
+    <main className="mx-auto min-h-dvh max-w-[520px] px-5 pb-16">
       <BandHeader art={<BandArt kind="arches" />} title="Keep your circles" />
       <div className="relative -mt-14 grid gap-4">
         <SaveCode />
         <RestoreCode />
       </div>
-    </div>
+    </main>
   );
 }
