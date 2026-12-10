@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -47,6 +48,7 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export function CreateForm() {
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const [serverError, setServerError] = useState<string>();
   // Ramadan targets in Ramadan (and Sha'ban); a week, a month or "before Ramadan" the rest of the year.
@@ -133,9 +135,16 @@ export function CreateForm() {
             {(['juz', 'hizb'] as const).map((by) => (
               <button key={by} type="button" aria-pressed={splitBy === by}
                 onClick={() => { setSplitBy(by); if (by === 'juz') setPeople((p) => p.slice(0, UNIT.juz.total - 1)); }}
-                className={cn('h-11 rounded-full text-[15px] font-medium transition-[background-color,color,box-shadow] duration-150',
-                  splitBy === by ? 'bg-ink text-card shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-ink-2 hover:text-ink')}>
-                {UNIT[by].Word} <span className={cn('font-normal', splitBy === by ? 'text-card/70' : 'text-ink-3')}>· {UNIT[by].total} parts</span>
+                className={cn('relative isolate h-11 rounded-full text-[15px] font-medium transition-colors duration-150 ease-out',
+                  splitBy === by ? 'text-card' : 'text-ink-2 hover:text-ink',
+                  // Without motion the pill simply changes place, with a quick colour fade.
+                  reduceMotion && splitBy === by && 'bg-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]')}>
+                {/* One pill that slides between the two options. */}
+                {!reduceMotion && splitBy === by && (
+                  <motion.span layoutId="split-by-pill" aria-hidden transition={{ type: 'spring', duration: 0.4, bounce: 0 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]" />
+                )}
+                {UNIT[by].Word} <span className={cn('font-normal transition-colors duration-150 ease-out', splitBy === by ? 'text-card/70' : 'text-ink-3')}>· {UNIT[by].total} parts</span>
               </button>
             ))}
           </div>
