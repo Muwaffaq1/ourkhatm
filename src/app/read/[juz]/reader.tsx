@@ -458,6 +458,7 @@ function useImmersive() {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY, d = y - last;
+      if (Date.now() < landingUntil) { last = y; return; }  // the app placing a page, not the reader
       if (y < 160) setShown(true);
       else if (d > 8) setShown(false);
       else if (d < -8) setShown(true);
@@ -599,28 +600,26 @@ function useResume(juz: number, page: number) {
 }
 
 /**
- * Scrolls a page to the top of the screen, then keeps it there for a moment while the
- * pages above finish sizing their text (which changes their height), unless you scroll first.
+ * Scrolls a page to the top of the screen and keeps it there while the pages around it
+ * finish sizing their text (the Qur'an font can arrive late, changing heights), until the
+ * layout settles or you start scrolling yourself. These scrolls don't toggle the bars.
  */
+let landingUntil = 0;
+
 function landOn(page: number, offset: number) {
   if (!page) return;
   const go = () => {
     const el = document.querySelector<HTMLElement>(`[data-page="${page}"]`);
     if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'instant' });
-    return window.scrollY;
   };
-  let expected = go();
-  let stopped = false;
-  const stop = () => { stopped = true; };
-  window.addEventListener('wheel', stop, { once: true, passive: true });
-  window.addEventListener('touchstart', stop, { once: true, passive: true });
-  window.addEventListener('keydown', stop, { once: true });
-  for (const ms of [120, 350, 800, 1500]) {
-    setTimeout(() => {
-      if (stopped || Math.abs(window.scrollY - expected) > 400) return;  // the reader has moved on
-      expected = go();
-    }, ms);
-  }
-  document.fonts?.ready.then(() => { if (!stopped) expected = go(); });
-  setTimeout(() => { window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); }, 1600);
+  landingUntil = Date.now() + 4000;
+  go();
+  const ro = new ResizeObserver(() => { if (Date.now() < landingUntil) go(); });
+  ro.observe(document.body);
+  document.fonts?.ready.then(() => { if (Date.now() < landingUntil) go(); });
+  const stop = () => { landingUntil = 0; ro.disconnect(); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); };
+  window.addEventListener('wheel', stop, { passive: true });
+  window.addEventListener('touchstart', stop, { passive: true });
+  window.addEventListener('keydown', stop);
+  setTimeout(stop, 4000);
 }
