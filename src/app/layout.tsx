@@ -13,7 +13,9 @@ export const metadata: Metadata = {
   openGraph: { title: 'ourkhatm', description: 'Complete the Qur’an, together.', type: 'website' },
   applicationName: 'ourkhatm',
   // Added to an iPhone home screen it opens full screen, under a dark status bar that matches the band.
-  appleWebApp: { capable: true, title: 'ourkhatm', statusBarStyle: 'black-translucent' },
+  // iOS 26.1+ lays a system blur over the top of installed apps that draw under the status bar
+  // (black-translucent), and CSS can't lift it. A solid black bar matches the dark headers instead.
+  appleWebApp: { capable: true, title: 'ourkhatm', statusBarStyle: 'black' },
   // The logo in the browser tab, and on the home screen when installed (the manifest covers Android).
   icons: {
     icon: [
