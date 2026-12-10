@@ -97,7 +97,7 @@ export function CreateForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
       <Field id="name" label="Circle name" hint="Something your group will recognise." error={errors.name?.message}>
-        <input id="name" autoComplete="off" placeholder="The Rahman family khatm" className={inputClass}
+        <input id="name" autoComplete="off" className={inputClass}
           aria-invalid={!!errors.name} aria-describedby={errors.name ? 'name-error' : 'name-hint'} {...register('name')} />
       </Field>
       <div className="-mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Name ideas">
@@ -110,7 +110,7 @@ export function CreateForm() {
       </div>
 
       <Field id="organiser" label="Your name" hint="Shown next to the juz you read." error={errors.organiser?.message}>
-        <input id="organiser" autoComplete="given-name" placeholder="Aisha" className={inputClass}
+        <input id="organiser" autoComplete="given-name" className={inputClass}
           aria-invalid={!!errors.organiser} aria-describedby={errors.organiser ? 'organiser-error' : 'organiser-hint'} {...register('organiser')} />
       </Field>
 
@@ -197,7 +197,7 @@ export function CreateForm() {
       )}
 
       <Field id="description" label="A note for your circle (optional)" hint="Who it’s for, or an intention to share." error={errors.description?.message}>
-        <textarea id="description" rows={3} placeholder="For our grandmother, may Allah have mercy on her."
+        <textarea id="description" rows={3}
           className={cn(inputClass, 'resize-none leading-relaxed')}
           aria-describedby={errors.description ? 'description-error' : 'description-hint'} {...register('description')} />
       </Field>

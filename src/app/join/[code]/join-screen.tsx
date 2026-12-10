@@ -113,7 +113,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
             )}
             {(places.length === 0 || pick === 'new') && (
             <Field id="display-name" label="Your name" hint="That’s all we need. No account, no password." error={error}>
-              <input id="display-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" autoFocus placeholder="Yusuf"
+              <input id="display-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" autoFocus
                 className={inputClass} aria-invalid={!!error} aria-describedby={error ? 'display-name-error' : 'display-name-hint'} />
             </Field>
             )}
