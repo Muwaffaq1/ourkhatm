@@ -67,7 +67,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
       {/* Dark band with the invitation; the join card and its medal sit over its edge. */}
       <div className="hero-band relative isolate overflow-hidden px-5 text-center text-white">
         <BandArt kind="arches" />
-        <header className="safe-t mx-auto flex h-16 max-w-[480px] items-center"><Wordmark className="text-white" /></header>
+        <header className="safe-t mx-auto flex h-16 max-w-[1040px] items-center sm:px-3"><Wordmark className="text-white" /></header>
         <div className="mx-auto max-w-[480px] pt-6 pb-32">
           <Chip lead={preview.organiser_name ? <Avatar name={preview.organiser_name} colors={{ solid: '#ffffff', on: '#141414' }} size={22} ring={false} /> : undefined}>
             {preview.organiser_name ? `${preview.organiser_name} invited you` : 'You’re invited'}
@@ -150,7 +150,7 @@ function juzRange(juz: number[], unit: ReturnType<typeof unitOf>) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pb-12">
-      <div className="hero-band bleed relative isolate h-40 overflow-hidden px-5"><BandArt kind="arches" /><header className="safe-t flex h-16 items-center"><Wordmark className="text-white" /></header></div>
+      <div className="hero-band bleed relative isolate h-40 overflow-hidden px-5"><BandArt kind="arches" /><header className="safe-t mx-auto flex h-16 max-w-[1040px] items-center sm:px-3"><Wordmark className="text-white" /></header></div>
       <div className="relative -mt-16 flex flex-col">{children}</div>
     </main>
   );

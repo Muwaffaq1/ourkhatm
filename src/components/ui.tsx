@@ -167,13 +167,14 @@ export function Medal({ label, caption, size = 72, gold, className }: { label: R
 }
 
 /** The dark band every screen opens with: wordmark, a small overline, a title. Content after it can pull up over its edge. */
+// The wordmark lines up with the home page's: the band pads 20px, so 1040 + 12px each side lands on home's 1080 row with 32px sides.
 export function BandHeader({ overline, title, children, href = '/', art, className }: {
   overline?: React.ReactNode; title: React.ReactNode; children?: React.ReactNode; href?: string; art?: React.ReactNode; className?: string;
 }) {
   return (
     <div className={cn('hero-band bleed relative isolate overflow-hidden px-5 text-center text-white', className)}>
       {art}
-      <header className="safe-t mx-auto flex h-16 max-w-[520px] items-center"><Wordmark href={href} className="text-white" /></header>
+      <header className="safe-t mx-auto flex h-16 max-w-[1040px] items-center sm:px-3"><Wordmark href={href} className="text-white" /></header>
       <div className="mx-auto max-w-[520px] pt-6 pb-24">
         {overline && <Chip>{overline}</Chip>}
         <h1 className="mx-auto mt-4 max-w-[18ch] font-display text-[34px] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{title}</h1>

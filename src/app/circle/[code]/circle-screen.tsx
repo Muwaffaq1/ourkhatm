@@ -173,7 +173,7 @@ function Dashboard({
   return (
     <main className="mx-auto min-h-dvh max-w-[640px] px-4 pb-28 sm:px-6 lg:max-w-[1120px] lg:px-8">
       <header className="on-dark safe-t bleed sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[640px] items-center justify-between px-4 sm:px-6 lg:max-w-[1120px] lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1080px] items-center justify-between px-5 sm:px-8">
         <Wordmark href="/circles" className="text-white" />
         <div className="flex items-center gap-1.5">
           <Button size="sm" className="bg-white text-ink hover:bg-white/90" onClick={() => setInviteOpen(true)}>
