@@ -80,7 +80,7 @@ export function CircleMenu({
 function MenuRow({ children, icon, danger, onClick }: { children: React.ReactNode; icon: React.ReactNode; danger?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className={cn('flex h-14 w-full items-center gap-3 border-b border-line px-5 text-left text-[16px] font-medium last:border-b-0 transition-colors hover:bg-paper-2 focus-visible:bg-paper-2 focus-visible:outline-none',
+      className={cn('flex h-14 w-full items-center gap-3 px-5 text-left text-[16px] font-medium transition-colors hover:bg-paper-2 focus-visible:bg-paper-2 focus-visible:outline-none',
         danger ? 'text-danger' : 'text-ink')}>
       <span aria-hidden className="grid size-5 place-items-center">{icon}</span>
       {children}

@@ -52,13 +52,16 @@
 @layer base {
   /* Full-width bands reach past the page column; nothing should scroll sideways because of them. */
   html { overflow-x: clip; }
+  /* The canvas is dark above the page and paper below it: iOS shades the status-bar strip from
+     the page colour, and a light canvas washed the dark headers grey in the installed app. */
   html {
-    background: var(--color-paper);
+    background: linear-gradient(#141414 50%, var(--color-paper) 50%) fixed;
     color: var(--color-ink);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
   body {
+    background: var(--color-paper);
     font-family: var(--font-sans);
     min-height: 100dvh;
     overscroll-behavior-y: none;

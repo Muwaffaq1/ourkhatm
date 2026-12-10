@@ -80,7 +80,7 @@ function CirclesListInner() {
   }
 
   return (
-    <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+    <ul className="grid gap-3">
       {rows.filter((r) => r.circles).map((r) => <CircleCard key={r.circle_id} row={r} today={today} />)}
     </ul>
   );
@@ -166,7 +166,7 @@ export function JoinByLink() {
     router.push(`/join/${code}`);
   };
   return (
-    <section id="join" aria-labelledby="join-title" className="mt-12 scroll-mt-6 lg:max-w-[512px]">
+    <section id="join" aria-labelledby="join-title" className="mt-12 scroll-mt-6">
       <h2 id="join-title" className="font-display text-2xl font-semibold">Join a circle</h2>
       <form onSubmit={go} noValidate className="mt-4 flex flex-col gap-3">
         <Field id="invite" label="Invite link" hint="Paste the link someone shared with you." error={error}>

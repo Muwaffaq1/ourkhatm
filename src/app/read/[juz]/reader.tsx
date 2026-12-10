@@ -201,7 +201,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 h-[3px]">
         <div className="h-full rounded-r-full bg-[linear-gradient(90deg,#7d7b75,#e9e8e3_45%,#a9a7a1_70%,#f4f3ef)] transition-[width] duration-300 ease-out" style={{ width: `${progress.pct * 100}%` }} />
       </div>
-      <header onFocus={chrome.show} className={cn('on-dark safe-t sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && '-translate-y-full', chrome.instant && 'transition-none')}>
+      <header onFocus={chrome.show} className={cn('on-dark safe-t sticky top-0 z-30 bg-[#141414] text-white transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && '-translate-y-full', chrome.instant && 'transition-none')}>
         <div className="mx-auto flex h-14 max-w-[720px] items-center gap-2 px-3">
           <Link href={circle ? `/circle/${circle}` : '/'} className="grid size-10 place-items-center rounded-full text-white/75 hover:bg-white/10 hover:text-white" aria-label={circle ? 'Back to your circle' : 'Home'}>
             <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
