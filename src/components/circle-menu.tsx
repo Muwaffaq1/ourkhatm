@@ -1,0 +1,222 @@
+'use client';
+import { useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Calendar } from '@/components/calendar';
+import { Sheet } from '@/components/sheet';
+import { Button, Field, Spinner, cn, inputClass } from '@/components/ui';
+import { targetText } from '@/lib/format';
+import { errorMessage, rpc, type Circle } from '@/lib/khatm/client';
+
+type Action = 'edit' | 'delete' | 'leave';
+
+/**
+ * The "More" button in the circle header. The organiser can edit or delete the
+ * circle; everyone else can leave it. Opens a stacked action sheet: floating rows
+ * with a detached Cancel.
+ */
+export function CircleMenu({
+  circle, isOrganiser, myOpenJuz, readers, completed, onSaved, onGone,
+}: {
+  circle: Circle; isOrganiser: boolean; myOpenJuz: number[]; readers: number; completed: number;
+  onSaved: () => void; onGone: (what: 'deleted' | 'left') => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  const pick = (a: Action) => { setMenu(false); setTimeout(() => setAction(a), 160); };
+  const close = (o: boolean) => { if (!o) setAction(null); };
+
+  return (
+    <>
+      <button type="button" onClick={() => setMenu(true)} aria-label="Circle options"
+        className="grid size-10 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <svg viewBox="0 0 20 20" aria-hidden className="size-5"><circle cx="4.5" cy="10" r="1.6" fill="currentColor" /><circle cx="10" cy="10" r="1.6" fill="currentColor" /><circle cx="15.5" cy="10" r="1.6" fill="currentColor" /></svg>
+      </button>
+
+      <Dialog.Root open={menu} onOpenChange={setMenu}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-[rgb(23_37_31/0.42)]" />
+          <Dialog.Content className="sheet fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-[420px] flex-col gap-2 safe-b outline-none sm:bottom-auto sm:top-1/2">
+            <Dialog.Title className="sr-only">Circle options</Dialog.Title>
+            <Dialog.Description className="sr-only">{circle.name}</Dialog.Description>
+            <div className="overflow-hidden rounded-[24px] bg-card shadow-[var(--shadow-pop)]">
+              <p className="truncate border-b border-line px-5 py-3 text-center text-[13px] text-ink-3">{circle.name}</p>
+              {isOrganiser ? (
+                <>
+                  <MenuRow onClick={() => pick('edit')} icon={<PencilIcon />}>Edit circle</MenuRow>
+                  <MenuRow onClick={() => pick('delete')} icon={<TrashIcon />} danger>Delete circle</MenuRow>
+                </>
+              ) : (
+                <MenuRow onClick={() => pick('leave')} icon={<LeaveIcon />} danger>Leave circle</MenuRow>
+              )}
+            </div>
+            <Dialog.Close className="h-14 rounded-[24px] bg-card text-[16px] font-semibold text-ink shadow-[var(--shadow-pop)] transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ink">
+              Cancel
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {isOrganiser && <EditSheet open={action === 'edit'} onOpenChange={close} circle={circle} onSaved={() => { setAction(null); onSaved(); }} />}
+      {isOrganiser && <DeleteSheet open={action === 'delete'} onOpenChange={close} circle={circle} readers={readers} completed={completed} onDone={() => onGone('deleted')} />}
+      {!isOrganiser && <LeaveSheet open={action === 'leave'} onOpenChange={close} circle={circle} myOpenJuz={myOpenJuz} onDone={() => onGone('left')} />}
+    </>
+  );
+}
+
+function MenuRow({ children, icon, danger, onClick }: { children: React.ReactNode; icon: React.ReactNode; danger?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={cn('flex h-14 w-full items-center gap-3 border-b border-line px-5 text-left text-[16px] font-medium last:border-b-0 transition-colors hover:bg-paper-2 focus-visible:bg-paper-2 focus-visible:outline-none',
+        danger ? 'text-danger' : 'text-ink')}>
+      <span aria-hidden className="grid size-5 place-items-center">{icon}</span>
+      {children}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ Edit */
+
+function EditSheet({ open, onOpenChange, circle, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; circle: Circle; onSaved: () => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Edit circle" className="max-h-[calc(100dvh-8px)] overflow-y-auto">
+      {/* Remount on open so the form starts from the circle as it is now. */}
+      {open && <EditForm circle={circle} onSaved={onSaved} onCancel={() => onOpenChange(false)} />}
+    </Sheet>
+  );
+}
+
+function EditForm({ circle, onSaved, onCancel }: { circle: Circle; onSaved: () => void; onCancel: () => void }) {
+  const [name, setName] = useState(circle.name);
+  const [note, setNote] = useState(circle.description ?? '');
+  const [date, setDate] = useState<string | null>(circle.target_date);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [todayIso] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+
+  // Keep "27th night" or "Eid" while the date is unchanged; a new date is a custom one.
+  const label = !date ? null : date === circle.target_date ? circle.target_label : 'custom';
+  const nameError = !name.trim() ? 'Give your circle a name.' : name.trim().length > 80 ? 'Keep it under 80 characters.' : undefined;
+  const noteError = note.trim().length > 500 ? 'Keep it under 500 characters.' : undefined;
+  const [tried, setTried] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (nameError || noteError) return;
+    setSaving(true); setError(undefined);
+    try {
+      await rpc('update_circle', { p_circle: circle.id, p_name: name.trim(), p_description: note.trim() || null, p_target_date: date, p_target_label: label });
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <form onSubmit={save} noValidate className="flex flex-col gap-4 pb-6">
+      <Field id="edit-name" label="Circle name" error={tried ? nameError : undefined}>
+        <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="off" className={inputClass}
+          aria-invalid={tried && !!nameError} aria-describedby={tried && nameError ? 'edit-name-error' : undefined} />
+      </Field>
+      <Field id="edit-note" label="A note for your circle (optional)" error={noteError}>
+        <textarea id="edit-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className={cn(inputClass, 'resize-none leading-relaxed')}
+          aria-invalid={!!noteError} aria-describedby={noteError ? 'edit-note-error' : undefined} />
+      </Field>
+
+      <div className="rounded-2xl bg-card px-4 py-3 shadow-[0_0_0_1px_var(--color-line-2)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[12px] font-medium text-ink-3">Aim to finish by</p>
+            <p className="mt-0.5 text-[16px] text-ink">{targetText(label, date) ?? 'No date set'}</p>
+          </div>
+          <div className="flex shrink-0 gap-1">
+            {date && !picking && <button type="button" onClick={() => setDate(null)} className="rounded-full px-3 py-2 text-[14px] text-ink-2 hover:bg-paper-2">Remove</button>}
+            <button type="button" onClick={() => setPicking((p) => !p)} aria-expanded={picking}
+              className="rounded-full bg-paper-2 px-3.5 py-2 text-[14px] font-medium text-ink hover:bg-sand">{picking ? 'Done' : date ? 'Change' : 'Set a date'}</button>
+          </div>
+        </div>
+        {picking && (
+          <div className="mt-3">
+            <Calendar id="edit-date" value={date ?? undefined} min={todayIso} onChange={(d) => setDate(d)} />
+          </div>
+        )}
+      </div>
+
+      {error && <p role="alert" className="rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" className="flex-1" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" className="flex-1" disabled={saving}>{saving ? <><Spinner /> Saving</> : 'Save changes'}</Button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------------------------------------------------------------- Delete */
+
+function DeleteSheet({ open, onOpenChange, circle, readers, completed, onDone }: {
+  open: boolean; onOpenChange: (o: boolean) => void; circle: Circle; readers: number; completed: number; onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const safe = useRef<HTMLButtonElement>(null);
+  const go = async () => {
+    setBusy(true); setError(undefined);
+    try { await rpc('delete_circle', { p_circle: circle.id }); onDone(); }
+    catch (err) { setError(errorMessage(err)); setBusy(false); }
+  };
+  return (
+    <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); onOpenChange(o); } }} initialFocus={safe} overline="Delete circle" title={`Delete “${circle.name}”?`}
+      description="This removes the circle for everyone. It can’t be undone.">
+      <ul className="flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
+        <li className="flex gap-2.5"><Dot />Its {readers === 1 ? '1 reader loses' : `${readers} readers lose`} access, and the invite link stops working.</li>
+        <li className="flex gap-2.5"><Dot />The progress goes with it{completed > 0 ? `, including the ${completed} juz already read` : ''}, along with the activity and reminders.</li>
+      </ul>
+      {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
+      <div className="mt-5 flex flex-col gap-2 pb-6">
+        <Button type="button" onClick={go} disabled={busy} className="bg-danger text-white hover:bg-[#a72d23]">
+          {busy ? <><Spinner /> Deleting</> : 'Delete for everyone'}
+        </Button>
+        <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Keep the circle</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ----------------------------------------------------------------- Leave */
+
+function LeaveSheet({ open, onOpenChange, circle, myOpenJuz, onDone }: {
+  open: boolean; onOpenChange: (o: boolean) => void; circle: Circle; myOpenJuz: number[]; onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const safe = useRef<HTMLButtonElement>(null);
+  const go = async () => {
+    setBusy(true); setError(undefined);
+    try { await rpc('leave_circle', { p_circle: circle.id }); onDone(); }
+    catch (err) { setError(errorMessage(err)); setBusy(false); }
+  };
+  const list = myOpenJuz.length === 1 ? `Juz ${myOpenJuz[0]}` : `Juz ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
+  return (
+    <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); onOpenChange(o); } }} initialFocus={safe} overline="Leave circle" title={`Leave “${circle.name}”?`}
+      description="You can come back any time with the circle’s link.">
+      <ul className="flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
+        {myOpenJuz.length > 0 && <li className="flex gap-2.5"><Dot />{list} {myOpenJuz.length === 1 ? 'goes' : 'go'} back to open, so someone else can read {myOpenJuz.length === 1 ? 'it' : 'them'}.</li>}
+        <li className="flex gap-2.5"><Dot />Any juz you’ve finished stay counted in the khatm.</li>
+      </ul>
+      {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
+      <div className="mt-5 flex flex-col gap-2 pb-6">
+        <Button type="button" onClick={go} disabled={busy} className="bg-danger text-white hover:bg-[#a72d23]">
+          {busy ? <><Spinner /> Leaving</> : 'Leave circle'}
+        </Button>
+        <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Stay</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+const Dot = () => <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-ink-3" />;
+
+const PencilIcon = () => <svg viewBox="0 0 20 20" className="size-5"><path d="M12.8 3.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L7.6 15.9 3.5 16.5l.6-4.1 8.7-8.7Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
+const TrashIcon = () => <svg viewBox="0 0 20 20" className="size-5"><path d="M4 6h12M8 6V4.5h4V6M5.5 6l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4L14.5 6M8.5 9v5M11.5 9v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const LeaveIcon = () => <svg viewBox="0 0 20 20" className="size-5"><path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12.5 6.5 16 10l-3.5 3.5M16 10H8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;

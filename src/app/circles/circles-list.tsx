@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { Avatar, Button, Field, buttonClass, cn, inputClass } from '@/components/ui';
 import { CheckIcon } from '@/components/juz-grid';
@@ -18,7 +18,31 @@ type Row = {
   } | null;
 };
 
+/** A short note after you delete or leave a circle. */
+function GoneNotice() {
+  const search = useSearchParams();
+  const router = useRouter();
+  const [text] = useState(() => (search.get('deleted') ? 'Circle deleted.' : search.get('left') ? 'You left the circle.' : null));
+  const [shown, setShown] = useState(!!text);
+  useEffect(() => {
+    if (!text) return;
+    router.replace('/circles', { scroll: false });
+    const t = setTimeout(() => setShown(false), 3500);
+    return () => clearTimeout(t);
+  }, [text, router]);
+  if (!text || !shown) return null;
+  return (
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
+      <p className="rounded-full bg-[#141414] px-4 py-2.5 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">{text}</p>
+    </div>
+  );
+}
+
 export function CirclesList() {
+  return <><GoneNotice /><CirclesListInner /></>;
+}
+
+function CirclesListInner() {
   const [rows, setRows] = useState<Row[] | null>();
   const [today] = useState(() => new Date(new Date().toDateString()).getTime());
 

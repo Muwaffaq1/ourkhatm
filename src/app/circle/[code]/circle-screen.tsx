@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TextMorph } from 'torph/react';
 import { Celebration } from '@/components/celebration';
+import { CircleMenu } from '@/components/circle-menu';
 import { InviteSheet } from '@/components/invite-sheet';
 import { InstallApp } from '@/components/install-app';
 import { JoinWelcome } from '@/components/join-welcome';
@@ -31,7 +32,7 @@ export function CircleScreen({ params }: { params: Promise<{ code: string }> }) 
   }, [state.phase, code, router]);
 
   if (state.phase === 'loading' || state.phase === 'not_member') return <CircleSkeleton />;
-  if (state.phase === 'not_found') return <Problem title="This circle doesn’t exist" body="The link may be mistyped, or the circle was archived." />;
+  if (state.phase === 'not_found') return <Problem title="This circle doesn’t exist" body="The link may be mistyped, or the organiser deleted the circle." />;
   if (state.phase === 'error') return <Problem title="We couldn’t load this circle" body={state.message} retry />;
   return <Dashboard code={code} data={state} refresh={refresh} patchJuz={patchJuz} />;
 }
@@ -163,10 +164,16 @@ function Dashboard({
       <header className="safe-t bleed sticky top-0 z-30 bg-[#141414]/90 text-white backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[640px] items-center justify-between px-4 sm:px-6 lg:max-w-[1120px] lg:px-8">
         <Wordmark href="/circles" className="text-white" />
-        <Button size="sm" className="bg-white text-ink hover:bg-white/90" onClick={() => setInviteOpen(true)}>
-          <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M8 2v8M4.5 5.5 8 2l3.5 3.5M3 9.5V13h10V9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          Invite
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" className="bg-white text-ink hover:bg-white/90" onClick={() => setInviteOpen(true)}>
+            <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M8 2v8M4.5 5.5 8 2l3.5 3.5M3 9.5V13h10V9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Invite
+          </Button>
+          <CircleMenu circle={circle} isOrganiser={isOrganiser} readers={joined.length} completed={completed}
+            myOpenJuz={mine.filter((j) => j.status === 'in_progress').map((j) => j.juz_number)}
+            onSaved={() => { refresh(['circles']); toast({ text: 'Circle updated.' }); }}
+            onGone={(what) => router.replace(`/circles?${what}=1`)} />
+        </div>
         </div>
       </header>
 
@@ -576,6 +583,7 @@ function activityVerb(a: Activity, byId: Map<string, Member>, meId?: string) {
     }
     case 'circle_created': return 'started the circle';
     case 'participant_joined': return 'joined';
+    case 'participant_left': return 'left the circle';
     case 'juz_claimed': return `claimed juz ${n}`;
     case 'juz_completed': return `completed juz ${n}`;
     case 'juz_uncompleted': return `reopened juz ${n}`;
@@ -613,7 +621,7 @@ function Feed({ activity, byId, meId, circleName }: { activity: Activity[]; byId
             <AnimatePresence initial={false}>
               {g.items.map((a) => {
                 const member = byId.get(a.actor_id ?? '');
-                const actor = a.actor_id === meId ? 'You' : member?.display_name ?? 'Someone';
+                const actor = a.actor_id === meId ? 'You' : member?.display_name ?? (a.metadata as { member_name?: string } | null)?.member_name ?? 'Someone';
                 const done = a.activity_type === 'juz_completed';
                 return (
                   <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
@@ -624,7 +632,7 @@ function Feed({ activity, byId, meId, circleName }: { activity: Activity[]; byId
                       ? <Medal label="30" size={34} gold className="shrink-0" />
                       : (
                         <span className="relative shrink-0">
-                          <Avatar name={member?.display_name ?? '?'} colors={personHue(a.actor_id ?? '')} size={32} ring={false} />
+                          <Avatar name={member?.display_name ?? (a.metadata as { member_name?: string } | null)?.member_name ?? '?'} colors={personHue(a.actor_id ?? '')} size={32} ring={false} />
                           {done && <GoldBadge className="absolute -right-1 -bottom-1" />}
                         </span>
                       )}

@@ -4,8 +4,10 @@ import { cn } from './ui';
 
 /** Floating sheet on phones (4px from the edges, fully rounded), centred card on wider screens. */
 export function Sheet({
-  open, onOpenChange, title, description, children, className, accent, overline,
+  open, onOpenChange, title, description, children, className, accent, overline, initialFocus,
 }: {
+  /** Where focus starts when it opens; for a confirmation, the safe choice. */
+  initialFocus?: React.RefObject<HTMLElement | null>;
   overline?: React.ReactNode;
   open: boolean; onOpenChange: (o: boolean) => void; title: React.ReactNode; description?: React.ReactNode;
   children: React.ReactNode; className?: string; accent?: React.CSSProperties;
@@ -16,6 +18,7 @@ export function Sheet({
         <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-[rgb(23_37_31/0.42)]" />
         <Dialog.Content
           style={accent}
+          onOpenAutoFocus={initialFocus ? (e) => { e.preventDefault(); initialFocus.current?.focus(); } : undefined}
           className={cn(
             'sheet fixed inset-x-1 bottom-1 z-50 mx-auto max-w-[480px] rounded-[28px] bg-card px-6 pt-3 safe-b shadow-[var(--shadow-pop)] outline-none',
             'sm:bottom-auto sm:top-1/2 sm:rounded-[28px] sm:pb-6',

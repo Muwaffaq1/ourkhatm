@@ -38,6 +38,7 @@ const MESSAGES: Record<string, string> = {
   NOT_A_MEMBER: 'You’re not in this circle yet. Join it first.',
   INVALID_INVITE_CODE: 'That invite link doesn’t match any circle. Ask for a fresh link.',
   INVALID_PERMISSION: 'Only the organiser can do that.',
+  ORGANISER_CANNOT_LEAVE: 'You started this circle, so you can’t leave it. You can delete it instead.',
   JUZ_NOT_FOUND: 'That juz doesn’t exist.',
   MEMBER_NOT_FOUND: 'That reader has left the circle.',
   CIRCLE_COMPLETED: 'This khatm is already complete.',
@@ -141,9 +142,13 @@ export function useCircle(code: string) {
       const parts = await Promise.all(tables.map((t) => load(t, id)));
       setState((prev) => (prev.phase === 'ready' ? ({ ...prev, ...Object.assign({}, ...parts) } as Ready) : prev));
     } catch {
-      /* A failed background refresh keeps the last good state; the next event retries. */
+      // The circle may have been deleted, or you're no longer in it. Otherwise keep the
+      // last good state; the next event retries.
+      const preview = await getPreview(code).catch(() => undefined);
+      if (preview === null) setState({ phase: 'not_found' });
+      else if (preview && !preview.is_member) setState({ phase: 'not_member', code });
     }
-  }, [load]);
+  }, [load, code]);
 
   useEffect(() => {
     let cancelled = false;
