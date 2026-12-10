@@ -22,6 +22,8 @@
   --color-ink-3: #6c6964;  /* 4.5:1 or more on paper, card and the tints */
   --color-line: #ebeae6;
   --color-line-2: #dcdad5;
+  /* An unselected control (switch track): 3:1 or more against every surface it sits on. */
+  --color-control-off: #85827d;
   /* The one colour: progress in the grid, highlights and selection. */
   --color-clay: #141414;
   --color-clay-deep: #000000;

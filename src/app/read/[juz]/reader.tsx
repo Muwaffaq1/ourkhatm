@@ -286,7 +286,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
               <span className="block text-[13px] text-ink-3">{prefs.view === 'page' ? 'Shown in verse by verse view' : 'Sahih International'}</span>
             </span>
             <input type="checkbox" className="peer sr-only" checked={prefs.translation} disabled={prefs.view === 'page'} onChange={(e) => setPrefs({ translation: e.target.checked })} />
-            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-line-2 transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:shadow-[0_0_0_2px_var(--color-ink)]" />
+            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
           </label>
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Arabic size</p>
