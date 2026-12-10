@@ -49,3 +49,6 @@ next-env.d.ts
 .open-next
 .wrangler
 !.env.example
+
+# Demo video projects and renders
+output/

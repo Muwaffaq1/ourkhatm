@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { personHue } from '@/lib/juz';
+import { personHue, unitOf, type SplitBy } from '@/lib/juz';
 import type { Member } from '@/lib/khatm/client';
 import { plural, shortName, targetText } from '@/lib/format';
 import { Confetti } from './confetti';
@@ -9,20 +9,21 @@ import { Avatar, Button } from './ui';
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
-function juzLabel(list: number[]) {
+function juzLabel(list: number[], W: string) {
   const s = [...list].sort((a, b) => a - b);
   const run = s[s.length - 1] - s[0] === s.length - 1;
-  return s.length === 1 ? `Juz ${s[0]}` : run ? `Juz ${s[0]}–${s[s.length - 1]}` : `Juz ${s.join(', ')}`;
+  return s.length === 1 ? `${W} ${s[0]}` : run ? `${W} ${s[0]}–${s[s.length - 1]}` : `${W} ${s.join(', ')}`;
 }
 
 /** The moment someone joins: their avatar drops into the circle and the grid invites a claim. */
 export function JoinWelcome({
-  me, members, circleName, open, mine = [], targetLabel, targetDate, onDone,
+  me, members, circleName, open, mine = [], targetLabel, targetDate, onDone, split = 'juz',
 }: {
-  me: Member; members: Member[]; circleName: string; open: number; mine?: number[];
+  split?: SplitBy; me: Member; members: Member[]; circleName: string; open: number; mine?: number[];
   targetLabel: string | null; targetDate: string | null; onDone: () => void;
 }) {
   const reduce = useReducedMotion();
+  const unit = unitOf(split);
   const others = members.filter((m) => m.id !== me.id).slice(-5);
   const first = shortName(me.display_name);
   const target = targetText(targetLabel, targetDate);
@@ -78,15 +79,15 @@ export function JoinWelcome({
           <p className="mx-auto mt-4 max-w-[22rem] text-[17px] leading-relaxed text-ink-2">
             Welcome to <span className="font-medium text-ink">{circleName}</span>.{' '}
             {mine.length > 0
-              ? <>{juzLabel(mine)} {mine.length === 1 ? 'is' : 'are'} yours to read.</>
+              ? <>{juzLabel(mine, unit.Word)} {mine.length === 1 ? 'is' : 'are'} yours to read.</>
               : <>You’re one of {plural(members.filter((m) => m.status === 'active').length, 'reader')}
-                {open > 0 ? <>, and {plural(open, 'juz', 'juz')} {open === 1 ? 'is' : 'are'} waiting for someone to pick {open === 1 ? 'it' : 'them'} up.</> : '.'}</>}
+                {open > 0 ? <>, and {plural(open, unit.word, unit.word)} {open === 1 ? 'is' : 'are'} waiting for someone to pick {open === 1 ? 'it' : 'them'} up.</> : '.'}</>}
           </p>
           {target && <p className="mt-3 inline-flex rounded-full bg-card px-3 py-1.5 text-sm font-medium text-ink-2 shadow-[0_0_0_1px_var(--color-line)]">{target}</p>}
         </motion.div>
 
         <motion.div className="mt-10 w-full max-w-[320px]" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.5, ease }}>
-          <Button ref={button} size="lg" className="w-full" onClick={onDone}>{mine.length > 0 ? 'Start reading' : open > 0 ? 'Pick your juz' : 'See the circle'}</Button>
+          <Button ref={button} size="lg" className="w-full" onClick={onDone}>{mine.length > 0 ? 'Start reading' : open > 0 ? `Pick your ${unit.word}` : 'See the circle'}</Button>
         </motion.div>
       </div>
     </motion.div>

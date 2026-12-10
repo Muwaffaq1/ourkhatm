@@ -10,6 +10,41 @@ export const JUZ_NAMES = [
 
 export const JUZ = Array.from({ length: 30 }, (_, i) => i + 1);
 
+/**
+ * A circle is split into 30 juz or 60 hizb. Assignments hold a part number in the
+ * circle's split; hizb 2k-1 and 2k are the first and second halves of juz k.
+ */
+export type SplitBy = 'juz' | 'hizb';
+
+export const UNIT = {
+  juz: { word: 'juz', Word: 'Juz', total: 30, pages: 20 },
+  hizb: { word: 'hizb', Word: 'Hizb', total: 60, pages: 10 },
+} as const;
+
+export const unitOf = (split: SplitBy | null | undefined) => UNIT[split === 'hizb' ? 'hizb' : 'juz'];
+
+/** The juz a part sits in. */
+export const juzOf = (split: SplitBy, n: number) => (split === 'hizb' ? Math.ceil(n / 2) : n);
+
+/** "Juz 3" or "Hizb 5". */
+export const partLabel = (split: SplitBy, n: number) => `${unitOf(split).Word} ${n}`;
+
+/** The traditional juz name, which a hizb shares with the juz it halves. */
+export const partName = (split: SplitBy, n: number) => JUZ_NAMES[juzOf(split, n) - 1];
+
+/** Where a hizb sits: "First half of juz 3". Empty for a juz. */
+export const partPlace = (split: SplitBy, n: number) =>
+  split === 'hizb' ? `${n % 2 ? 'First' : 'Second'} half of juz ${juzOf(split, n)}` : '';
+
+/** The reading page for a part. */
+export const readHref = (split: SplitBy, n: number, code?: string | null) => {
+  const q = new URLSearchParams();
+  if (split === 'hizb') q.set('hizb', String(n));
+  if (code) q.set('circle', code);
+  const s = q.toString();
+  return `/read/${juzOf(split, n)}${s ? `?${s}` : ''}`;
+};
+
 /** One palette for every juz: terracotta tiles, olive for your own. */
 export const TILE = { solid: '#1c1c1c', deep: '#5a5853', tint: '#eeede9', tintLine: '#d8d6d0', on: '#ffffff' };
 export const MINE = { solid: '#141414', deep: '#000000', tint: '#efefec', tintLine: '#d4d3ce', on: '#ffffff' };

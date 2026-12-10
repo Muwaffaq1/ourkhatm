@@ -55,14 +55,43 @@ export type Word = { t: string; line: number; page: number; end: boolean };
 type RawWord2 = { text_qpc_hafs: string; line_number: number; page_number: number; char_type_name: string };
 
 type RawVerse = { verse_key: string; verse_number: number; text_qpc_hafs: string; page_number?: number; translations?: { text: string }[] };
-type RawJuzVerse = RawVerse & { words?: RawWord2[] };
+type RawJuzVerse = RawVerse & { words?: RawWord2[]; hizb_number?: number };
 
 /** Strip footnote markers and any markup from translation text. */
 const plain = (html: string) =>
   html.replace(/<sup[^>]*>.*?<\/sup>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
+type JuzResponse = { verses: RawJuzVerse[]; pagination: { current_page: number; total_pages: number; total_records: number } };
+
+const juzUrl = (juz: number, page: number, translation: number) =>
+  `/verses/by_juz/${juz}?fields=text_qpc_hafs,page_number,hizb_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`;
+
+const toVerse = (v: RawJuzVerse): Verse => ({
+  key: v.verse_key,
+  chapter: Number(v.verse_key.split(':')[0]),
+  number: v.verse_number,
+  arabic: stripEnd(v.text_qpc_hafs),
+  translation: plain(v.translations?.[0]?.text ?? ''),
+  page: v.page_number,
+  words: (v.words ?? []).map((w) => ({ t: w.text_qpc_hafs, line: w.line_number, page: w.page_number, end: w.char_type_name === 'end' })),
+});
+
+/**
+ * One hizb (half a juz), whole. The API's by_hizb listing pages unreliably (it reports every
+ * verse but returns only a few), so this reads the hizb's juz and keeps the hizb's verses.
+ */
+export async function hizbVerses(hizb: number, translation = DEFAULT_TRANSLATION) {
+  const juz = Math.ceil(hizb / 2);
+  const first = await qf<JuzResponse>(juzUrl(juz, 1, translation));
+  const rest = await Promise.all(
+    Array.from({ length: first.pagination.total_pages - 1 }, (_, i) => qf<JuzResponse>(juzUrl(juz, i + 2, translation))),
+  );
+  const verses = [first, ...rest].flatMap((d) => d.verses).filter((v) => v.hizb_number === hizb).map(toVerse);
+  return { verses, page: 1, totalPages: 1, totalVerses: verses.length };
+}
+
 export async function juzPage(juz: number, page = 1, translation = DEFAULT_TRANSLATION) {
-  const data = await qf<{ verses: RawJuzVerse[]; pagination: { current_page: number; total_pages: number; total_records: number } }>(
+  const data = await qf<JuzResponse>(
     `/verses/by_juz/${juz}?fields=text_qpc_hafs,page_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`,
   );
   const verses: Verse[] = data.verses.map((v) => ({

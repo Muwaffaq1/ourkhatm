@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { BandArt } from '@/components/band-art';
 import { Avatar, Button, Chip, Field, Medal, Spinner, Wordmark, buttonClass, cn, inputClass } from '@/components/ui';
 import { ensureSession, errorMessage, getOpenPlaces, getPreview, rpc, type OpenPlace, type Preview } from '@/lib/khatm/client';
-import { TILE } from '@/lib/juz';
+import { TILE, unitOf } from '@/lib/juz';
 import { plural, shortName, targetText } from '@/lib/format';
 
 export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
@@ -60,6 +60,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   }
 
   const target = targetText(preview.target_label, preview.target_date);
+  const unit = unitOf(preview.split_by);
 
   return (
     <main className="flex min-h-dvh flex-col pb-12">
@@ -78,17 +79,17 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
       </div>
 
       <section className="relative mx-auto -mt-20 w-[calc(100%-2.5rem)] max-w-[440px] rounded-[26px] bg-card px-5 pt-14 pb-5 shadow-[var(--shadow-pop)]">
-        <Medal label={String(preview.completed)} caption="of 30" size={80} className="absolute -top-10 left-1/2 -translate-x-1/2" />
+        <Medal label={String(preview.completed)} caption={`of ${unit.total}`} size={80} className="absolute -top-10 left-1/2 -translate-x-1/2" />
         <div className="text-center">
-          <p className="font-display text-[22px] leading-tight font-semibold tracking-[-0.03em]">{preview.completed === 30 ? 'Khatm complete' : `${30 - preview.completed} juz to go`}</p>
+          <p className="font-display text-[22px] leading-tight font-semibold tracking-[-0.03em]">{preview.completed === unit.total ? 'Khatm complete' : `${unit.total - preview.completed} ${unit.word} to go`}</p>
           <div className="mx-auto mt-4 h-1.5 overflow-hidden rounded-full bg-paper-2" aria-hidden>
-            <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(preview.completed ? 3 : 0, (preview.completed / 30) * 100)}%` }} />
+            <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(preview.completed ? 3 : 0, (preview.completed / unit.total) * 100)}%` }} />
           </div>
-          <p className="mt-2 text-[13px] text-ink-3 tabular">{preview.completed} done · {preview.available > 0 ? <span className="font-medium text-ink-2">{preview.available} still open</span> : 'every juz has a reader'}</p>
+          <p className="mt-2 text-[13px] text-ink-3 tabular">{preview.completed} done · {preview.available > 0 ? <span className="font-medium text-ink-2">{preview.available} still open</span> : `every ${unit.word} has a reader`}</p>
         </div>
 
         {preview.status === 'completed' ? (
-          <p className="mt-6 text-[15px] leading-relaxed text-ink-2">All 30 juz have been read, alhamdulillah. <Link href="/create" className="font-medium text-ink underline underline-offset-4">Start a new circle</Link></p>
+          <p className="mt-6 text-[15px] leading-relaxed text-ink-2">All {unit.total} {unit.word} have been read, alhamdulillah. <Link href="/create" className="font-medium text-ink underline underline-offset-4">Start a new circle</Link></p>
         ) : (
           <form onSubmit={join} noValidate className="mt-6 flex flex-col gap-3 text-left">
             {places.length > 0 && pick !== 'new' && (
@@ -103,7 +104,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
                           on ? 'bg-card shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2/70 hover:bg-sand/70')}>
                         <Avatar name={p.display_name} colors={{ solid: on ? TILE.solid : TILE.tint, on: on ? '#fff' : TILE.deep }} size={34} ring={false} />
                         <span className="min-w-0 flex-1 font-medium break-words line-clamp-3"><bdi>{p.display_name}</bdi></span>
-                        <span className="shrink-0 text-[13px] text-ink-3 tabular">{juzRange(p.juz)}</span>
+                        <span className="shrink-0 text-[13px] text-ink-3 tabular">{juzRange(p.juz, unit)}</span>
                       </button>
                     );
                   })}
@@ -128,14 +129,14 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
         )}
       </section>
       {preview.status !== 'completed' && places.length === 0 && (
-        <p className="mt-4 text-center text-[13px] text-ink-3">{preview.available > 0 ? `${plural(preview.available, 'juz', 'juz')} still open to claim` : 'Every juz is claimed. You can still join and follow along.'}</p>
+        <p className="mt-4 text-center text-[13px] text-ink-3">{preview.available > 0 ? `${plural(preview.available, unit.word, unit.word)} still open to claim` : `Every ${unit.word} is claimed. You can still join and follow along.`}</p>
       )}
     </main>
   );
 }
 
-function juzRange(juz: number[]) {
-  if (!juz.length) return 'No juz yet';
+function juzRange(juz: number[], unit: ReturnType<typeof unitOf>) {
+  if (!juz.length) return `No ${unit.word} yet`;
   const runs: string[] = [];
   let start = juz[0], prev = juz[0];
   for (const n of [...juz.slice(1), Infinity]) {
@@ -143,7 +144,7 @@ function juzRange(juz: number[]) {
     runs.push(start === prev ? `${start}` : `${start}–${prev}`);
     start = prev = n;
   }
-  return `Juz ${runs.join(', ')}`;
+  return `${unit.Word} ${runs.join(', ')}`;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

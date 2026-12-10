@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { BandArt } from '@/components/band-art';
 import { Button, Medal, Spinner, buttonClass, cn } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
-import { JUZ_NAMES, tileStyle } from '@/lib/juz';
+import { JUZ_NAMES, partPlace, tileStyle } from '@/lib/juz';
 
 type Word = { t: string; line: number; page: number; end: boolean };
 type Verse = { key: string; chapter: number; number: number; arabic: string; translation: string; page?: number; words?: Word[] };
@@ -48,6 +48,32 @@ const THEMES: Record<Theme, { label: string; vars: Record<string, string> }> = {
 
 /** First page of each juz in the 604-page Madani mushaf (juz 30 ends on 604). */
 const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582, 605];
+
+/**
+ * First and last mushaf page of each hizb, read from the Quran Foundation's verse data.
+ * A hizb can start or end partway down a page, so neighbours can share one.
+ */
+const HIZB_PAGES: [number, number][] = [
+  [1, 11], [11, 21], [22, 31], [32, 41], [42, 51], [51, 62], [62, 72], [72, 81], [82, 92], [92, 101],
+  [102, 112], [112, 121], [121, 131], [132, 141], [142, 150], [151, 161], [162, 172], [173, 181], [182, 192], [192, 201],
+  [201, 211], [212, 221], [222, 231], [231, 241], [242, 251], [252, 261], [262, 272], [272, 281], [282, 292], [292, 301],
+  [302, 312], [312, 321], [322, 331], [332, 341], [342, 351], [352, 361], [362, 371], [371, 381], [382, 391], [392, 401],
+  [402, 413], [413, 421], [422, 431], [431, 441], [442, 451], [451, 461], [462, 471], [472, 481], [482, 491], [491, 502],
+  [502, 513], [513, 521], [522, 531], [531, 541], [542, 552], [553, 561], [562, 571], [572, 581], [582, 591], [591, 604],
+];
+
+/** What's being read: a whole juz, or one hizb of it. Pages are the mushaf pages it spans. */
+type Part = { juz: number; hizb: number | null; start: number; end: number; key: string; word: 'juz' | 'hizb' };
+
+function partOf(juz: number, hizb: number | null): Part | null {
+  if (!Number.isInteger(juz) || juz < 1 || juz > 30) return null;
+  if (hizb !== null) {
+    if (!Number.isInteger(hizb) || Math.ceil(hizb / 2) !== juz) return null;
+    const [start, end] = HIZB_PAGES[hizb - 1];
+    return { juz, hizb, start, end, key: `h${hizb}`, word: 'hizb' };
+  }
+  return { juz, hizb: null, start: JUZ_START[juz - 1], end: JUZ_START[juz] - 1, key: String(juz), word: 'juz' };
+}
 const listeners = new Set<() => void>();
 const prefsStore = {
   subscribe(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -62,16 +88,21 @@ function usePrefs() {
   return [prefs, (p: Partial<Prefs>) => prefsStore.set({ ...prefs, ...p })] as const;
 }
 
-async function fetchPage(juz: number, page: number): Promise<Page> {
+async function fetchPage(juz: number, page: number, hizb: number | null): Promise<Page> {
   // v3: responses carry word lines and QPC Hafs text; the version skips copies cached before that.
-  const res = await fetch(`/api/quran/juz/${juz}?page=${page}&v=3`);
+  const res = await fetch(`/api/quran/juz/${juz}?page=${page}${hizb ? `&hizb=${hizb}` : ''}&v=3`);
   if (!res.ok) throw new Error(`Juz request failed (${res.status})`);
   return res.json();
 }
 
 export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const n = Number(use(params).juz);
-  const circle = useSearchParams().get('circle');
+  const search = useSearchParams();
+  const circle = search.get('circle');
+  const hizbParam = search.get('hizb');
+  const hizb = hizbParam ? Number(hizbParam) : null;
+  const part = partOf(n, hizb);
+  const range = part ?? { start: 1, end: 1, key: 'none' };
   const [pages, setPages] = useState<Page[]>([]);
   const [status, setStatus] = useState<'loading' | 'idle' | 'error' | 'done'>('loading');
   const [bismillah, setBismillah] = useState<string>();
@@ -79,7 +110,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const chrome = useImmersive();
   const theme = THEMES[prefs.theme] ?? THEMES.light;
-  const progress = useReadingProgress(n);
+  const progress = useReadingProgress(range.start, range.end);
 
   // Overscroll and the area behind the page follow the page colour while reading.
   useEffect(() => {
@@ -92,13 +123,13 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
 
   // Callers set status to 'loading' first; the first page starts in that state.
   const loadPage = useCallback((page: number) =>
-    fetchPage(n, page).then(
+    fetchPage(n, page, hizb).then(
       (data) => {
         setPages((prev) => (prev.some((p) => p.page === data.page) ? prev : [...prev, data]));
         setStatus(data.page >= data.totalPages ? 'done' : 'idle');
       },
       () => setStatus('error'),
-    ), [n]);
+    ), [n, hizb, setStatus]);
 
   useEffect(() => { loadPage(1); }, [loadPage]);
   const next = pages.length ? pages[pages.length - 1].page + 1 : 1;
@@ -107,7 +138,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   // Page view opens straight onto that page, filling the screen, with the bars tucked away.
   const view = prefs.view;
   const switchView = (v: Prefs['view']) => {
-    const at = progress.page || JUZ_START[n - 1];
+    const at = progress.page || range.start;
     setPrefs({ view: v });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       landOn(document.querySelector(`[data-page="${at}"]`) ? at : Number(document.querySelector<HTMLElement>('[data-page]')?.dataset.page ?? 0), 0);
@@ -123,7 +154,9 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
     return () => { html.style.scrollSnapType = ''; };
   }, [prefs.view]);
 
-  const resume = useResume(n, progress.page);
+  const resume = useResume(range.key, range.start, range.end, progress.page);
+  // The route's metadata only knows the juz; a hizb reading names itself in the tab.
+  useEffect(() => { if (hizb) document.title = `Read hizb ${hizb} · ourkhatm`; }, [hizb]);
   const { target: resumeTarget, arrived } = resume;
   const hideChrome = chrome.hide;
   // Load forward until the saved page exists, then land on it.
@@ -158,8 +191,8 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const verses = pages.flatMap((p) => p.verses);
   const total = pages[0]?.totalVerses;
 
-  if (!Number.isInteger(n) || n < 1 || n > 30) {
-    return <div className="p-8"><h1 className="font-display text-2xl">That juz doesn’t exist.</h1><Link href="/" className="mt-4 inline-block underline">Go home</Link></div>;
+  if (!part) {
+    return <div className="p-8"><h1 className="font-display text-2xl">That part of the Qur’an doesn’t exist.</h1><Link href="/" className="mt-4 inline-block underline">Go home</Link></div>;
   }
 
   return (
@@ -174,7 +207,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
             <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold">Juz {n} · <span className="font-normal text-white/65">{JUZ_NAMES[n - 1]}</span></p>
+            <p className="truncate text-[15px] font-semibold">{part.hizb ? `Hizb ${part.hizb}` : `Juz ${n}`} · <span className="font-normal text-white/65">{JUZ_NAMES[n - 1]}</span></p>
           </div>
           <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Reading settings"
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-medium text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] hover:bg-white/15">
@@ -185,9 +218,11 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
 
       <div className="hero-band relative isolate -mt-14 overflow-hidden px-5 pt-20 pb-14 text-center text-white">
         <BandArt kind="lanterns" />
-        <Medal label={n} caption="juz" size={84} className="mx-auto" />
+        <Medal label={part.hizb ?? n} caption={part.word} size={84} className="mx-auto" />
         <h1 className="mt-4 font-display text-[30px] leading-tight font-semibold tracking-[-0.03em]">{JUZ_NAMES[n - 1]}</h1>
-        {total && <p className="mt-1 text-sm text-white/60">{total} verses</p>}
+        {(total || part.hizb) && (
+          <p className="mt-1 text-sm text-white/60">{[part.hizb && partPlace('hizb', part.hizb), total && `${total} verses`].filter(Boolean).join(' · ')}</p>
+        )}
       </div>
 
       {/* Tapping the text shows or hides the bars, as in a reading app. */}
@@ -230,7 +265,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
         )}
         {status === 'done' && (
           <div className="py-12 text-center">
-            <p className="font-display text-2xl font-semibold">End of juz {n}</p>
+            <p className="font-display text-2xl font-semibold">End of {part.hizb ? `hizb ${part.hizb}` : `juz ${n}`}</p>
             <p className="mt-2 text-ink-2">May Allah accept it from you.</p>
           </div>
         )}
@@ -239,7 +274,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
             <div className="on-dark pointer-events-auto flex items-center gap-1 rounded-full bg-[#141414] py-1.5 pr-1.5 pl-4 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">
               <span>Picked up at page {resume.notice}</span>
               <button type="button" onClick={() => { resume.dismiss(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                className="ml-2 rounded-full bg-white/12 px-3 py-1.5 text-[13px] font-medium hover:bg-white/20">Start of juz</button>
+                className="ml-2 rounded-full bg-white/12 px-3 py-1.5 text-[13px] font-medium hover:bg-white/20">Start of {part.word}</button>
               <button type="button" onClick={resume.dismiss} aria-label="Dismiss" className="grid size-8 place-items-center rounded-full text-white/60 hover:text-white">
                 <svg viewBox="0 0 16 16" aria-hidden className="size-3.5"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
               </button>
@@ -302,7 +337,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       <div onFocus={chrome.show} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper from-55% via-paper/90 via-75% to-transparent px-4 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && 'translate-y-[calc(100%+8px)]', !circle && 'bg-none', chrome.instant && 'transition-none')}>
         {progress.page > 0 && (
           <p aria-live="off" className={cn('mx-auto w-fit text-center text-[12px] font-medium text-ink-3 tabular', circle ? 'mb-2.5' : 'pointer-events-auto rounded-full bg-card px-3 py-1.5 shadow-[var(--shadow-pop)]')}>
-            Page {progress.page} · {progress.left === 0 ? 'last page of the juz' : `${progress.left} ${progress.left === 1 ? 'page' : 'pages'} left`}
+            Page {progress.page} · {progress.left === 0 ? `last page of the ${part.word}` : `${progress.left} ${progress.left === 1 ? 'page' : 'pages'} left`}
           </p>
         )}
         {circle && <Link href={`/circle/${circle}`} className={buttonClass('primary', 'lg', 'pointer-events-auto mx-auto flex w-full max-w-[440px] text-card hover:bg-ink/90')}>Finished? Mark it complete</Link>}
@@ -554,10 +589,10 @@ function SurahBanner({ name }: { name: string }) {
  * Where you are in the juz, by mushaf page: the page under the top third of the screen,
  * how many pages of the juz are left, and how far through it that is.
  */
-function useReadingProgress(juz: number) {
+function useReadingProgress(start: number, end: number) {
   const [state, setState] = useState({ page: 0, left: 0, pct: 0 });
   useEffect(() => {
-    const start = JUZ_START[juz - 1], end = JUZ_START[juz] - 1, count = end - start + 1;
+    const count = end - start + 1;
     let frame = 0;
     const measure = () => {
       frame = 0;
@@ -577,7 +612,7 @@ function useReadingProgress(juz: number) {
     const t = window.setInterval(measure, 1500); // pick up pages as they load in
     measure();
     return () => { window.removeEventListener('scroll', onScroll); window.clearInterval(t); cancelAnimationFrame(frame); };
-  }, [juz]);
+  }, [start, end]);
   return state;
 }
 
@@ -585,14 +620,14 @@ function useReadingProgress(juz: number) {
  * Remembers the page you were on in each juz (on this device) and brings you back to it.
  * Returns the page to scroll to on arrival, and a short notice once you're there.
  */
-const POS_KEY = (juz: number) => `ourkhatm:pos:${juz}`;
+const POS_KEY = (key: string) => `ourkhatm:pos:${key}`;
 
-function useResume(juz: number, page: number) {
+function useResume(key: string, start: number, end: number, page: number) {
   // A saved page past the start of the juz is where we go back to.
   const [target, setTarget] = useState<number | null>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(POS_KEY(juz)) ?? 'null') as { page: number } | null;
-      return saved && saved.page > JUZ_START[juz - 1] && saved.page < JUZ_START[juz] ? saved.page : null;
+      const saved = JSON.parse(localStorage.getItem(POS_KEY(key)) ?? 'null') as { page: number } | null;
+      return saved && saved.page > start && saved.page <= end ? saved.page : null;
     } catch { return null; }   // nothing saved, private mode, or rendering on the server
   });
   const [notice, setNotice] = useState<number | null>(null);
@@ -600,8 +635,8 @@ function useResume(juz: number, page: number) {
   // Save as you read, once we're past restoring.
   useEffect(() => {
     if (!page || target) return;
-    try { localStorage.setItem(POS_KEY(juz), JSON.stringify({ page, at: Date.now() })); } catch { /* private mode */ }
-  }, [juz, page, target]);
+    try { localStorage.setItem(POS_KEY(key), JSON.stringify({ page, at: Date.now() })); } catch { /* private mode */ }
+  }, [key, page, target]);
 
   useEffect(() => {
     if (!notice) return;

@@ -32,7 +32,7 @@ export function CompleteScreen({ params }: { params: Promise<{ code: string }> }
       <div className="grid min-h-dvh place-items-center px-6 text-center">
         <div>
           <p className="font-display text-[30px] font-semibold">Not quite there yet</p>
-          <p className="mt-2 text-ink-2">{done} of 30 juz are complete. The celebration opens when all thirty are read.</p>
+          <p className="mt-2 text-ink-2">{done} of {state.juz.length} {state.juz.length === 60 ? 'hizb' : 'juz'} are complete. The celebration opens when all of them are read.</p>
           <Link href={`/circle/${code}`} className={buttonClass('primary', 'md', 'mt-6')}>Back to the circle</Link>
         </div>
       </div>

@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Calendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
 import { Avatar, Button, Field, Spinner, cn, inputClass } from '@/components/ui';
-import { personHue } from '@/lib/juz';
+import { personHue, unitOf } from '@/lib/juz';
 import { shortName, targetText } from '@/lib/format';
 import { errorMessage, rpc, type Circle, type Member } from '@/lib/khatm/client';
 
@@ -176,7 +176,7 @@ function DeleteSheet({ open, onOpenChange, circle, readers, completed, onDone }:
       description="This removes the circle for everyone. It can’t be undone.">
       <ul className="flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
         <li className="flex gap-2.5"><Dot />{readers > 1 ? `${readers - 1 === 1 ? 'The 1 other reader loses' : `The ${readers - 1} other readers lose`} access, and the invite link stops working.` : 'The invite link stops working.'}</li>
-        <li className="flex gap-2.5"><Dot />The progress goes with it{completed > 0 ? `, including the ${completed} juz already read` : ''}, along with the activity and reminders.</li>
+        <li className="flex gap-2.5"><Dot />The progress goes with it{completed > 0 ? `, including the ${completed} ${unitOf(circle.split_by).word} already read` : ''}, along with the activity and reminders.</li>
       </ul>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex flex-col gap-2 pb-6">
@@ -202,13 +202,14 @@ function LeaveSheet({ open, onOpenChange, circle, myOpenJuz, onDone }: {
     try { await rpc('leave_circle', { p_circle: circle.id }); onDone(); }
     catch (err) { setError(errorMessage(err)); setBusy(false); }
   };
-  const list = myOpenJuz.length === 1 ? `Juz ${myOpenJuz[0]}` : `Juz ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
+  const W = unitOf(circle.split_by).Word, w = unitOf(circle.split_by).word;
+  const list = myOpenJuz.length === 1 ? `${W} ${myOpenJuz[0]}` : `${W} ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); onOpenChange(o); } }} initialFocus={safe} overline="Leave circle" title={`Leave “${circle.name}”?`}
       description="You can come back any time with the circle’s link.">
       <ul className="flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
         {myOpenJuz.length > 0 && <li className="flex gap-2.5"><Dot />{list} {myOpenJuz.length === 1 ? 'goes' : 'go'} back to open, so someone else can read {myOpenJuz.length === 1 ? 'it' : 'them'}.</li>}
-        <li className="flex gap-2.5"><Dot />Any juz you’ve finished stay counted in the khatm.</li>
+        <li className="flex gap-2.5"><Dot />Any {w} you’ve finished stay counted in the khatm.</li>
       </ul>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex flex-col gap-2 pb-6">
@@ -239,7 +240,8 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
     catch (err) { setError(errorMessage(err)); setBusy(false); }
   };
   const first = (m: Member) => shortName(m.display_name);
-  const list = myOpenJuz.length === 1 ? `Juz ${myOpenJuz[0]}` : `Juz ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
+  const W = unitOf(circle.split_by).Word, w = unitOf(circle.split_by).word;
+  const list = myOpenJuz.length === 1 ? `${W} ${myOpenJuz[0]}` : `${W} ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
 
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); setHeir(null); onOpenChange(o); } }} initialFocus={safe}
@@ -277,7 +279,7 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
           </fieldset>
           <ul className="mt-4 flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
             {myOpenJuz.length > 0 && <li className="flex gap-2.5"><Dot />{list} {myOpenJuz.length === 1 ? 'goes' : 'go'} back to open, so someone else can read {myOpenJuz.length === 1 ? 'it' : 'them'}.</li>}
-            <li className="flex gap-2.5"><Dot />Any juz you’ve finished stay counted. You can come back with the circle’s link.</li>
+            <li className="flex gap-2.5"><Dot />Any {w} you’ve finished stay counted. You can come back with the circle’s link.</li>
           </ul>
           {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
           <div className="mt-5 flex flex-col gap-2">

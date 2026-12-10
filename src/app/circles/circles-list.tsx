@@ -92,6 +92,8 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
   const joined = c.circle_members.filter((m) => m.status === 'active').sort((a, b) => a.joined_at.localeCompare(b.joined_at));
   const invited = c.circle_members.filter((m) => m.status === 'invited').length;
   const organiser = joined.find((m) => m.role === 'organiser');
+  const total = c.juz_assignments.length || 30;
+  const word = total === 60 ? 'hizb' : 'juz';
   const done = c.juz_assignments.filter((j) => j.status === 'completed').length;
   const open = c.juz_assignments.filter((j) => j.status === 'available').length;
   const mine = c.juz_assignments.filter((j) => j.participant_id === row.id).sort((a, b) => a.juz_number - b.juz_number);
@@ -103,7 +105,7 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
 
   const myDoneCount = mine.filter((j) => j.status === 'completed').length;
   const myAllDone = mine.length > 0 && myDoneCount === mine.length;
-  const myLabel = mine.length === 1 ? `Juz ${mine[0].juz_number}` : `Your ${mine.length} juz`;
+  const myLabel = mine.length === 1 ? `${word === 'hizb' ? 'Hizb' : 'Juz'} ${mine[0].juz_number}` : `Your ${mine.length} ${word}`;
 
   return (
     <li className="min-w-0">
@@ -125,11 +127,11 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
         </div>
 
         <div aria-hidden className="mt-4 h-1.5 overflow-hidden rounded-full bg-paper-2">
-          <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(done ? 3 : 0, (done / 30) * 100)}%` }} />
+          <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(done ? 3 : 0, (done / total) * 100)}%` }} />
         </div>
         {!complete && (
           <p className="mt-2 text-[13px] text-ink-3 tabular">
-            {30 - done} juz to go{open > 0 && <> · <span className="font-medium text-ink-2">{open} unclaimed</span></>}
+            {total - done} {word} to go{open > 0 && <> · <span className="font-medium text-ink-2">{open} unclaimed</span></>}
           </p>
         )}
 
@@ -145,7 +147,7 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
           {complete ? null
             : myAllDone ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper-2 px-2.5 py-1 text-[12px] font-semibold text-ink-2"><CheckIcon className="size-3" />{myLabel} done</span>
             : mine.length > 0 ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white tabular"><span className="size-1.5 rounded-full bg-white" />{myLabel}{mine.length > 1 ? ` · ${myDoneCount} done` : ' · reading'}</span>
-            : <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">No juz yet</span>}
+            : <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">No {word} yet</span>}
         </div>
       </Link>
     </li>

@@ -6,7 +6,7 @@ export type Circle = {
   id: string; name: string; description: string | null; invite_code: string; created_by: string;
   target_date: string | null; target_label: 'night_27' | 'eid' | 'custom' | null;
   status: 'active' | 'completed' | 'archived'; created_at: string; completed_at: string | null;
-  join_deadline: string | null;
+  join_deadline: string | null; split_by: 'juz' | 'hizb';
 };
 export type Member = {
   id: string; circle_id: string; user_id: string | null; display_name: string;
@@ -28,6 +28,8 @@ export type Preview = {
   circle_id: string; name: string; description: string | null; organiser_name: string | null;
   target_date: string | null; target_label: Circle['target_label']; status: Circle['status'];
   participants: number; completed: number; in_progress: number; available: number; is_member: boolean;
+  /** Older databases without the hizb migration leave this out; treat that as juz. */
+  split_by?: 'juz' | 'hizb';
 };
 
 const MESSAGES: Record<string, string> = {
@@ -39,12 +41,13 @@ const MESSAGES: Record<string, string> = {
   INVALID_INVITE_CODE: 'That invite link doesn’t match any circle. Ask for a fresh link.',
   INVALID_PERMISSION: 'Only the organiser can do that.',
   ORGANISER_CANNOT_LEAVE: 'You started this circle, so you can’t leave it. You can delete it instead.',
-  JUZ_NOT_FOUND: 'That juz doesn’t exist.',
+  JUZ_NOT_FOUND: 'That part of the Qur’an doesn’t exist.',
+  INVALID_SPLIT: 'Choose juz or hizb.',
   MEMBER_NOT_FOUND: 'That reader has left the circle.',
   CIRCLE_COMPLETED: 'This khatm is already complete.',
-  JUZ_ALREADY_CLAIMED: 'Someone just claimed that juz. Pick another one.',
-  JUZ_ALREADY_COMPLETED: 'That juz is already completed.',
-  NOT_ASSIGNMENT_OWNER: 'That juz belongs to someone else.',
+  JUZ_ALREADY_CLAIMED: 'Someone just claimed that one. Pick another.',
+  JUZ_ALREADY_COMPLETED: 'That part is already completed.',
+  NOT_ASSIGNMENT_OWNER: 'That part belongs to someone else.',
   NUDGE_TOO_SOON: 'You already sent them a reminder today. Try again tomorrow.',
   INVALID_RECOVERY_CODE: 'That code didn’t work. Check it and try again.',
 };

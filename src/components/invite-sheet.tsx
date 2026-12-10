@@ -9,13 +9,13 @@ export function inviteUrl(code: string) {
 
 /** Share the circle: the link, then WhatsApp first because that’s where these links travel. */
 export function InviteSheet({
-  open, onOpenChange, code, circleName, fresh, invited = [],
-}: { open: boolean; onOpenChange: (o: boolean) => void; code: string; circleName: string; fresh?: boolean; invited?: string[] }) {
+  open, onOpenChange, code, circleName, fresh, invited = [], word = 'juz',
+}: { word?: string; open: boolean; onOpenChange: (o: boolean) => void; code: string; circleName: string; fresh?: boolean; invited?: string[] }) {
   const [copied, setCopied] = useState(false);
   const url = inviteUrl(code);
   const message = invited.length
-    ? `Join our khatm “${circleName}”. Open the link and tap your name to get your juz: ${url}`
-    : `Join our khatm circle “${circleName}” and pick a juz to read: ${url}`;
+    ? `Join our khatm “${circleName}”. Open the link and tap your name to get your ${word}: ${url}`
+    : `Join our khatm circle “${circleName}” and pick a ${word} to read: ${url}`;
 
   const copy = async () => {
     try {
@@ -41,7 +41,7 @@ export function InviteSheet({
       onOpenChange={onOpenChange}
       title={fresh ? 'Your circle is ready' : 'Invite your circle'}
       description={invited.length
-        ? 'Post this one link in your group chat. Everyone opens it and taps their name to get their juz.'
+        ? `Post this one link in your group chat. Everyone opens it and taps their name to get their ${word}.`
         : fresh ? 'Send this link to family and friends. Anyone who opens it can join with just their name.' : 'Anyone with this link can join with just their name.'}
     >
       {invited.length > 0 && (

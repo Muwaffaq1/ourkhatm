@@ -14,7 +14,7 @@ import { BookIcon, CheckIcon, GridLegend, JuzGrid } from '@/components/juz-grid'
 import { Sheet } from '@/components/sheet';
 import { BandArt, Lantern } from '@/components/band-art';
 import { Avatar, BandHeader, Button, Chip, GOLD, GoldBadge, Medal, ShareOutIcon, Spinner, StarNumber, Wordmark, boxInputClass, buttonClass, cn } from '@/components/ui';
-import { JUZ, JUZ_NAMES, MINE, personHue, TILE } from '@/lib/juz';
+import { JUZ, MINE, partLabel, partName, partPlace, personHue, readHref, TILE, unitOf, type SplitBy } from '@/lib/juz';
 import { deadlineText, plural, shortName, targetText, timeAgo } from '@/lib/format';
 import { errorMessage, rpc, useCircle, type Activity, type Assignment, type CircleState, type Member } from '@/lib/khatm/client';
 
@@ -48,13 +48,18 @@ function Dashboard({
   const isOrganiser = me?.role === 'organiser';
   const byId = new Map(members.map((m) => [m.id, m]));
 
+  // 30 juz, or 60 hizb (two per juz). Every count and label below follows the circle's split.
+  const split: SplitBy = circle.split_by === 'hizb' ? 'hizb' : 'juz';
+  const unit = unitOf(split);
+  const total = unit.total;
+  const label = (n: number) => partLabel(split, n);
   const completed = juz.filter((j) => j.status === 'completed').length;
   const invited = members.filter((m) => m.status === 'invited');
   const invitedIds = new Set(invited.map((m) => m.id));
   // Juz set aside for someone who hasn't joined aren't being read yet.
   const waiting = juz.filter((j) => j.status === 'in_progress' && invitedIds.has(j.participant_id ?? '')).length;
   const reading = juz.filter((j) => j.status === 'in_progress').length - waiting;
-  const open = 30 - completed - reading - waiting;
+  const open = total - completed - reading - waiting;
   const mine = juz.filter((j) => me && j.participant_id === me.id);
   const joined = members.filter((m) => m.status === 'active');
   const invitedWithJuz = invited.filter((m) => juz.some((j) => j.participant_id === m.id && j.status === 'in_progress'));
@@ -122,13 +127,13 @@ function Dashboard({
     setSelected(null);
     buzz(12);
     await rpc('claim_juz', { p_circle: circle.id, p_juz: n });
-    toast({ text: `Juz ${n} is yours. Bismillah.`, action: { label: 'Read now', run: () => router.push(`/read/${n}?circle=${code}`) } });
+    toast({ text: `${label(n)} is yours. Bismillah.`, action: { label: 'Read now', run: () => router.push(readHref(split, n, code)) } });
   });
 
   const uncomplete = (n: number) => run(async () => {
     patchJuz(n, { status: 'in_progress', completed_at: null });
     await rpc('uncomplete_juz', { p_circle: circle.id, p_juz: n });
-    toast({ text: `Juz ${n} is back to reading.` });
+    toast({ text: `${label(n)} is back to reading.` });
   });
 
   const complete = (n: number) => run(async () => {
@@ -137,15 +142,15 @@ function Dashboard({
     buzz([10, 40, 18]);
     const finished = await rpc<boolean>('complete_juz', { p_circle: circle.id, p_juz: n });
     if (finished) { prevStatus.current = 'completed'; setCelebrate(true); return; }
-    const reached = MILESTONES.find((m) => m.at < 30 && m.at === completed + 1);
-    toast({ text: reached ? `${reached.cheer} Juz ${n} completed.` : `Juz ${n} completed. Alhamdulillah.`, action: { label: 'Undo', run: () => uncomplete(n) } });
+    const reached = milestones(split).find((m) => m.at < total && m.at === completed + 1);
+    toast({ text: reached ? `${reached.cheer} ${label(n)} completed.` : `${label(n)} completed. Alhamdulillah.`, action: { label: 'Undo', run: () => uncomplete(n) } });
   });
 
   const release = (n: number) => run(async () => {
     patchJuz(n, { status: 'available', participant_id: null, claimed_at: null });
     setSelected(null);
     await rpc('release_juz', { p_circle: circle.id, p_juz: n });
-    toast({ text: `Juz ${n} is open again.` });
+    toast({ text: `${label(n)} is open again.` });
   });
 
   const assign = (n: number, member: Member) => run(async () => {
@@ -153,13 +158,13 @@ function Dashboard({
     setSelected(null);
     buzz(12);
     await rpc('assign_juz', { p_circle: circle.id, p_juz: n, p_member: member.id });
-    toast({ text: member.id === me?.id ? `Juz ${n} is yours.` : `Juz ${n} is now ${shortName(member.display_name)}’s.` });
+    toast({ text: member.id === me?.id ? `${label(n)} is yours.` : `${label(n)} is now ${shortName(member.display_name)}’s.` });
   });
 
   const myReminders = reminders.filter((r) => me && r.recipient_id === me.id && !r.read_at);
   const selectedJuz = sheet ? juz.find((j) => j.juz_number === sheet.n) : undefined;
   const target = targetText(circle.target_label, circle.target_date);
-  const pct = Math.round((completed / 30) * 100);
+  const pct = Math.round((completed / total) * 100);
 
   if (celebrate) {
     return <Celebration circleName={circle.name} members={members} completedAt={circle.completed_at} code={code} onClose={() => setCelebrate(false)} />;
@@ -212,7 +217,7 @@ function Dashboard({
       {/* Wide screens: what you do on the left (progress, your juz, the grid), the people on the right. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start lg:gap-x-12">
       <div className="min-w-0">
-      <Progress juz={juz} completed={completed} reading={reading} open={open} waiting={waiting} waitingIds={invitedIds} pct={pct} target={target} />
+      <Progress split={split} completed={completed} reading={reading} open={open} waiting={waiting} pct={pct} target={target} />
 
       {circle.status === 'completed' && (
         <Link href={`/circle/${code}/complete`} className="mt-5 flex items-center justify-between rounded-[22px] bg-clay p-4 pl-5 text-clay-on shadow-[var(--shadow-card)]">
@@ -227,9 +232,9 @@ function Dashboard({
             <p className="text-[15px] font-medium">{invited.length === 1 ? `${invited[0].display_name} hasn’t joined yet` : `${invited.length} people haven’t joined yet`}</p>
             <p className="mt-0.5 text-[13px] leading-snug text-ink-3">
               {circle.join_deadline && !invitedWithJuz.length
-                ? 'Their juz were shared out to everyone who joined. They can still join with the link and help with open juz.'
+                ? `Their ${unit.word} were shared out to everyone who joined. They can still join with the link and help with open ${unit.word}.`
                 : circle.join_deadline
-                ? `If they haven’t joined by ${deadlineText(circle.join_deadline)}, their juz will be shared out to everyone who has.`
+                ? `If they haven’t joined by ${deadlineText(circle.join_deadline)}, their ${unit.word} will be shared out to everyone who has.`
                 : 'Send the link again so they can tap their name.'}
             </p>
           </div>
@@ -248,11 +253,11 @@ function Dashboard({
 
       {me && circle.status === 'active' && (
         <section aria-labelledby="your-juz" className="mt-8">
-          <h2 id="your-juz" className="font-display text-[21px] font-semibold tracking-[-0.01em] text-ink">Your juz</h2>
+          <h2 id="your-juz" className="font-display text-[21px] font-semibold tracking-[-0.01em] text-ink">Your {unit.word}</h2>
           {mine.length === 0 ? (
             <div className="mt-3 flex items-center gap-4 rounded-[22px] border border-dashed border-line-2 p-4">
               <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-card shadow-[0_0_0_1px_var(--color-line)]"><BookIcon className="size-5 text-ink-3" /></span>
-              <p className="text-[15px] leading-snug text-ink-2">{open > 0 ? 'You haven’t picked a juz yet. Tap any open tile below to claim it.' : waiting > 0 ? 'Your group’s juz are set aside for them. Follow along as they join and read.' : 'Every juz is claimed. Follow along and make dua for your circle.'}</p>
+              <p className="text-[15px] leading-snug text-ink-2">{open > 0 ? (split === 'hizb' ? 'You haven’t picked a hizb yet. Tap any open half below to claim it.' : 'You haven’t picked a juz yet. Tap any open tile below to claim it.') : waiting > 0 ? `Your group’s ${unit.word} are set aside for them. Follow along as they join and read.` : `Every ${unit.word} is claimed. Follow along and make dua for your circle.`}</p>
             </div>
           ) : (
             <ul className="mt-3 flex flex-col gap-2.5">
@@ -260,12 +265,12 @@ function Dashboard({
               {(() => {
                 const ordered = [...mine.filter((j) => j.status !== 'completed'), ...mine.filter((j) => j.status === 'completed')];
                 const row = (j: Assignment, compact: boolean) => (
-                  <MyJuzRow key={j.juz_number} j={j} code={code} busy={busy} compact={compact} onComplete={() => setSelected(j.juz_number)} onUndo={() => uncomplete(j.juz_number)} />
+                  <MyJuzRow key={j.juz_number} j={j} split={split} code={code} busy={busy} compact={compact} onComplete={() => setSelected(j.juz_number)} onUndo={() => uncomplete(j.juz_number)} />
                 );
                 return (
                   <>
                     {row(ordered[0], false)}
-                    {ordered.length > 1 && <li><YourShare mine={mine} current={ordered[0].juz_number} onOpen={setSelected} /></li>}
+                    {ordered.length > 1 && <li><YourShare mine={mine} split={split} current={ordered[0].juz_number} onOpen={setSelected} /></li>}
                   </>
                 );
               })()}
@@ -275,17 +280,17 @@ function Dashboard({
       )}
 
       <section aria-labelledby="grid-title" className="mt-8">
-        <h2 id="grid-title" className="font-display text-[21px] font-semibold tracking-[-0.01em] text-ink">The 30 juz</h2>
-        <div className="mt-2"><GridLegend /></div>
+        <h2 id="grid-title" className="font-display text-[21px] font-semibold tracking-[-0.01em] text-ink">{split === 'hizb' ? <>The 60 hizb <span className="font-normal text-ink-3">· 2 in each juz</span></> : 'The 30 juz'}</h2>
+        <div className="mt-2"><GridLegend split={split} /></div>
         <div className="mt-4">
-          <JuzGrid key={shimmer} juz={juz} members={members} myMemberId={me?.id} onSelect={setSelected} shimmer={shimmer > 0} />
+          <JuzGrid key={shimmer} juz={juz} members={members} myMemberId={me?.id} onSelect={setSelected} shimmer={shimmer > 0} split={split} />
         </div>
       </section>
 
       </div>
       <div className="min-w-0 lg:sticky lg:top-24 lg:pt-6 lg:[&>section:first-child]:mt-0">
-      <Readers members={members} juz={juz} me={me} isOrganiser={isOrganiser} active={circle.status === 'active'} onNudge={(member, n) => setNudge({ member, juz: n, open: true })} onInvite={() => setInviteOpen(true)} />
-      <Feed activity={activity} byId={byId} meId={me?.id} circleName={circle.name} />
+      <Readers split={split} members={members} juz={juz} me={me} isOrganiser={isOrganiser} active={circle.status === 'active'} onNudge={(member, n) => setNudge({ member, juz: n, open: true })} onInvite={() => setInviteOpen(true)} />
+      <Feed split={split} activity={activity} byId={byId} meId={me?.id} circleName={circle.name} />
       <InstallApp className="mt-8" />
       </div>
       </div>
@@ -293,6 +298,7 @@ function Dashboard({
       <JuzSheet
         key={sheet?.n}
         a={selectedJuz}
+        split={split}
         members={members}
         juz={juz}
         onAssign={assign}
@@ -310,9 +316,9 @@ function Dashboard({
         onRelease={release}
       />
 
-      <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} code={code} circleName={circle.name} fresh={fresh || (isOrganiser && members.length === 1)} invited={invited.map((m) => m.display_name)} />
+      <InviteSheet word={unit.word} open={inviteOpen} onOpenChange={setInviteOpen} code={code} circleName={circle.name} fresh={fresh || (isOrganiser && members.length === 1)} invited={invited.map((m) => m.display_name)} />
 
-      <NudgeSheet target={nudge} onClose={closeNudge} onSend={(member, message) => run(async () => {
+      <NudgeSheet split={split} target={nudge} onClose={closeNudge} onSend={(member, message) => run(async () => {
         await rpc('send_nudge', { p_circle: circle.id, p_recipient: member.id, p_message: message });
         closeNudge();
         toast({ text: `Reminder sent to ${member.display_name}.` });
@@ -320,7 +326,7 @@ function Dashboard({
 
       <AnimatePresence>
         {welcome && me && (
-          <JoinWelcome me={me} members={members} circleName={circle.name} open={open} mine={mine.filter((j) => j.status === 'in_progress').map((j) => j.juz_number)} targetLabel={circle.target_label} targetDate={circle.target_date}
+          <JoinWelcome split={split} me={me} members={members} circleName={circle.name} open={open} mine={mine.filter((j) => j.status === 'in_progress').map((j) => j.juz_number)} targetLabel={circle.target_label} targetDate={circle.target_date}
             onDone={() => { setWelcome(false); setShimmer((s) => s + 1); }} />
         )}
       </AnimatePresence>
@@ -330,26 +336,27 @@ function Dashboard({
   );
 }
 
-function Progress({ completed, reading, open, waiting, pct, target }: { juz: Assignment[]; completed: number; reading: number; open: number; waiting: number; waitingIds: Set<string>; pct: number; target: string | null }) {
-  const left = 30 - completed;
+function Progress({ split, completed, reading, open, waiting, pct, target }: { split: SplitBy; completed: number; reading: number; open: number; waiting: number; pct: number; target: string | null }) {
+  const { total, word } = unitOf(split);
+  const left = total - completed;
   return (
     <section aria-label="Progress" className="relative -mt-16 rounded-[26px] bg-card px-5 pt-14 pb-5 text-center shadow-[var(--shadow-pop)]">
-      <Medal label="30" caption="juz" size={84} gold={left === 0} className="absolute -top-11 left-1/2 -translate-x-1/2" />
+      <Medal label={String(total)} caption={word} size={84} gold={left === 0} className="absolute -top-11 left-1/2 -translate-x-1/2" />
       <p aria-live="polite" className="font-display text-[24px] leading-tight font-semibold tracking-[-0.03em]">
-        {left === 0 ? 'Khatm complete' : <><TextMorph>{String(left)}</TextMorph> juz to go</>}
+        {left === 0 ? 'Khatm complete' : <><TextMorph>{String(left)}</TextMorph> {word} to go</>}
       </p>
       <p className="mt-1 text-[14px] text-ink-3">{target ?? 'No finish date set'}</p>
       <div className="mt-6 flex items-center gap-3 text-left">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between text-[13px]">
-            <span className="font-medium text-ink"><span className="tabular">{completed}</span> of 30 completed</span>
+            <span className="font-medium text-ink"><span className="tabular">{completed}</span> of {total} completed</span>
             <span className="text-ink-3 tabular">{pct}%</span>
           </div>
-          <Milestones completed={completed} />
+          <Milestones completed={completed} split={split} />
           <p className="mt-2 text-[13px] text-ink-3 tabular">
             {/* What still needs a person: unclaimed juz first, then juz held for people who haven't joined. */}
             {open === 0 && waiting === 0
-              ? (left === 0 ? 'Every juz read' : 'Every juz has a reader')
+              ? (left === 0 ? `Every ${word} read` : `Every ${word} has a reader`)
               : [open > 0 && <span key="o" className="font-medium text-ink-2">{open} unclaimed</span>, waiting > 0 && `${waiting} waiting to join`].filter(Boolean).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])}
             {reading > 0 && <span className="sr-only">, {reading} being read</span>}
           </p>
@@ -359,15 +366,17 @@ function Progress({ completed, reading, open, waiting, pct, target }: { juz: Ass
   );
 }
 
-function MyJuzRow({ j, code, busy, compact, onComplete, onUndo }: { j: Assignment; code: string; busy: boolean; compact?: boolean; onComplete: () => void; onUndo: () => void }) {
+function MyJuzRow({ j, split, code, busy, compact, onComplete, onUndo }: { j: Assignment; split: SplitBy; code: string; busy: boolean; compact?: boolean; onComplete: () => void; onUndo: () => void }) {
   const n = j.juz_number;
+  const label = partLabel(split, n), name = partName(split, n), href = readHref(split, n, code);
+  const { total, word, pages } = unitOf(split);
   if (j.status === 'completed') {
     return (
       <li className={cn('flex items-center gap-3 p-3 pr-2', compact ? 'py-2.5' : 'rounded-[22px] bg-card shadow-[var(--shadow-card)]')}>
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white"><CheckIcon /></span>
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Juz {n} · done</p>
-          <p className="truncate text-[13px] text-ink-3">{JUZ_NAMES[n - 1]}</p>
+          <p className="font-medium">{label} · done</p>
+          <p className="truncate text-[13px] text-ink-3">{split === 'hizb' ? `${partPlace(split, n)} · ${name}` : name}</p>
         </div>
         <Button variant="ghost" size="sm" disabled={busy} onClick={onUndo}>Undo</Button>
       </li>
@@ -378,11 +387,11 @@ function MyJuzRow({ j, code, busy, compact, onComplete, onUndo }: { j: Assignmen
       <li className="flex items-center gap-3 px-3 py-2.5 pr-2">
         <StarNumber n={n} size={44} />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Juz {n}</p>
-          <p className="truncate text-[13px] text-ink-3">{JUZ_NAMES[n - 1]}</p>
+          <p className="font-medium">{label}</p>
+          <p className="truncate text-[13px] text-ink-3">{split === 'hizb' ? `${partPlace(split, n)} · ${name}` : name}</p>
         </div>
-        <Link href={`/read/${n}?circle=${code}`} className={buttonClass('secondary', 'sm')}>Read</Link>
-        <button type="button" disabled={busy} onClick={onComplete} aria-label={`Mark juz ${n} complete`}
+        <Link href={href} className={buttonClass('secondary', 'sm')}>Read</Link>
+        <button type="button" disabled={busy} onClick={onComplete} aria-label={`Mark ${word} ${n} complete`}
           className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink disabled:opacity-50">
           <CheckIcon className="size-4" />
         </button>
@@ -401,16 +410,16 @@ function MyJuzRow({ j, code, busy, compact, onComplete, onUndo }: { j: Assignmen
       </div>
       <div className="mt-5 flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="truncate font-display text-[30px] leading-[1.05] font-semibold tracking-[-0.03em]">{JUZ_NAMES[n - 1]}</p>
-          <p className="mt-1.5 text-[14px] text-white/60">Juz {n} of 30 · about 20 pages</p>
+          <p className="truncate font-display text-[30px] leading-[1.05] font-semibold tracking-[-0.03em]">{name}</p>
+          <p className="mt-1.5 text-[14px] text-white/60">{split === 'hizb' ? `Hizb ${n} of ${total} · ${partPlace(split, n).toLowerCase()}` : `Juz ${n} of ${total}`} · about {pages} pages</p>
         </div>
-        <Medal label={n} caption="juz" size={76} />
+        <Medal label={n} caption={word} size={76} />
       </div>
       <div className="mt-5 flex gap-2">
-        <Link href={`/read/${n}?circle=${code}`} className="inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-medium text-ink transition-transform duration-150 active:scale-[0.97]">
+        <Link href={href} className="inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-medium text-ink transition-transform duration-150 active:scale-[0.97]">
           <BookIcon className="size-4" />Continue reading
         </Link>
-        <button type="button" disabled={busy} onClick={onComplete} aria-label={`Mark juz ${n} complete`}
+        <button type="button" disabled={busy} onClick={onComplete} aria-label={`Mark ${word} ${n} complete`}
           className="inline-flex h-13 items-center gap-1.5 rounded-full bg-[#2a2a2a] px-5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] text-[15px] font-medium transition-[transform,background-color] duration-150 hover:bg-[#333] active:scale-[0.97] disabled:opacity-50">
           <CheckIcon className="size-4" />Done
         </button>
@@ -420,9 +429,9 @@ function MyJuzRow({ j, code, busy, compact, onComplete, onUndo }: { j: Assignmen
 }
 
 function JuzSheet({
-  a, open, owner, me, isOrganiser, circleActive, busy, code, onClose, onClaim, onComplete, onUncomplete, onRelease, members, juz, onAssign,
+  a, split, open, owner, me, isOrganiser, circleActive, busy, code, onClose, onClaim, onComplete, onUncomplete, onRelease, members, juz, onAssign,
 }: {
-  members: Member[]; juz: Assignment[]; onAssign: (n: number, m: Member) => void;
+  split: SplitBy; members: Member[]; juz: Assignment[]; onAssign: (n: number, m: Member) => void;
   a?: Assignment; open: boolean; owner?: Member; me?: Member; isOrganiser: boolean; circleActive: boolean; busy: boolean; code: string;
   onClose: () => void; onClaim: (n: number) => void; onComplete: (n: number) => void; onUncomplete: (n: number) => void; onRelease: (n: number) => void;
 }) {
@@ -430,6 +439,9 @@ function JuzSheet({
   const j = a;
   if (!j) return null;
   const n = j.juz_number;
+  const { word } = unitOf(split);
+  const label = partLabel(split, n), name = partName(split, n);
+  const overline = split === 'hizb' ? `${label} · ${partPlace(split, n).toLowerCase()} · ${name}` : `${label} · ${name}`;
   const mine = !!me && j.participant_id === me.id;
   const canAssign = isOrganiser && circleActive && j.status !== 'completed';
   const assignButton = canAssign && (
@@ -441,8 +453,8 @@ function JuzSheet({
   if (picking) {
     const others = members.filter((m) => m.id !== j.participant_id && m.status === 'active');
     return (
-      <Sheet open={open} onOpenChange={(o) => !o && onClose()} overline={`Juz ${n} · ${JUZ_NAMES[n - 1]}`} title="Who should read it?"
-        description={j.status === 'in_progress' ? `${owner?.display_name ?? 'The current reader'} will no longer have it.` : 'They’ll see it as their juz straight away.'}>
+      <Sheet open={open} onOpenChange={(o) => !o && onClose()} overline={overline} title="Who should read it?"
+        description={j.status === 'in_progress' ? `${owner?.display_name ?? 'The current reader'} will no longer have it.` : `They’ll see it as their ${word} straight away.`}>
         <ul className="-mx-2 flex max-h-[46dvh] flex-col gap-1 overflow-y-auto px-2">
           {others.map((m) => {
             const theirs = juz.filter((x) => x.participant_id === m.id);
@@ -481,10 +493,10 @@ function JuzSheet({
     title = j.status === 'completed' ? 'Completed' : 'Not read'; description = j.status === 'completed' ? <>Completed by {mine ? 'you' : who(owner) ?? 'a reader'}.</> : 'This khatm is complete.';
     body = <Button variant="secondary" className="w-full" onClick={onClose}>Close</Button>;
   } else if (j.status === 'available') {
-    title = 'Claim this juz?'; description = 'Your name will show on it so the circle knows you’re reading it. You can release it later.';
+    title = `Claim this ${word}?`; description = 'Your name will show on it so the circle knows you’re reading it. You can release it later.';
     body = (
       <div className="grid gap-2.5">
-        <Button size="lg" disabled={busy} onClick={() => onClaim(n)}>Claim juz {n}</Button>
+        <Button size="lg" disabled={busy} onClick={() => onClaim(n)}>Claim {word} {n}</Button>
         {assignButton}
         <Button variant="ghost" onClick={onClose}>Not now</Button>
       </div>
@@ -494,13 +506,13 @@ function JuzSheet({
     body = (
       <div className="grid gap-2.5">
         <Button size="lg" disabled={busy} onClick={() => onComplete(n)}><CheckIcon />Yes, I finished it</Button>
-        <Link href={`/read/${n}?circle=${code}`} className={buttonClass('secondary', 'lg')}>Read juz {n}</Link>
+        <Link href={readHref(split, n, code)} className={buttonClass('secondary', 'lg')}>Read {word} {n}</Link>
         {assignButton}
         <Button variant="ghost" className="text-danger hover:text-danger" disabled={busy} onClick={() => onRelease(n)}>Release it for someone else</Button>
       </div>
     );
   } else if (j.status === 'in_progress' && owner?.status === 'invited') {
-    title = <>Waiting for {who(owner)}</>; description = <>This juz is set aside for {who(owner)}, who hasn’t joined yet.</>;
+    title = <>Waiting for {who(owner)}</>; description = <>This {word} is set aside for {who(owner)}, who hasn’t joined yet.</>;
     body = (
       <div className="grid gap-2.5">
         {assignButton}
@@ -512,14 +524,14 @@ function JuzSheet({
     title = <>{who(owner) ?? 'Someone'} is reading this</>; description = 'You can read along any time.';
     body = (
       <div className="grid gap-2.5">
-        <Link href={`/read/${n}?circle=${code}`} className={buttonClass('secondary', 'lg')}>Read along</Link>
+        <Link href={readHref(split, n, code)} className={buttonClass('secondary', 'lg')}>Read along</Link>
         {assignButton}
         {isOrganiser && <Button variant="danger" disabled={busy} onClick={() => onRelease(n)}>Release from {owner?.display_name ?? 'them'}</Button>}
         <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
     );
   } else {
-    title = 'Completed, alhamdulillah'; description = <>{mine ? 'You' : who(owner) ?? 'A reader'} finished {JUZ_NAMES[n - 1]}{j.completed_at ? ` ${timeAgo(j.completed_at)}` : ''}.</>;
+    title = 'Completed, alhamdulillah'; description = <>{mine ? 'You' : who(owner) ?? 'A reader'} finished {split === 'hizb' ? label : name}{j.completed_at ? ` ${timeAgo(j.completed_at)}` : ''}.</>;
     body = (
       <div className="grid gap-2.5">
         {mine && <Button variant="secondary" disabled={busy} onClick={() => onUncomplete(n)}>Undo, I’m still reading</Button>}
@@ -529,7 +541,7 @@ function JuzSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()} overline={`Juz ${n} · ${JUZ_NAMES[n - 1]}`} title={title} description={description}>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()} overline={overline} title={title} description={description}>
       <dl className="-mt-1 mb-6 grid grid-cols-[auto_minmax(0,1fr)_auto] divide-x divide-line rounded-[18px] bg-paper-2/70 py-3 text-center">
         <div className="px-3"><dt className="text-[12px] text-ink-3">Status</dt><dd className="mt-0.5 text-[15px] leading-snug font-medium break-words">{status}</dd></div>
         <div className="px-2"><dt className="text-[12px] text-ink-3">Reader</dt><dd className="mt-0.5 text-[15px] leading-snug font-medium break-words line-clamp-2"><bdi>{reader}</bdi></dd></div>
@@ -541,8 +553,8 @@ function JuzSheet({
 }
 
 function Readers({
-  members, juz, me, isOrganiser, active, onNudge, onInvite,
-}: { members: Member[]; juz: Assignment[]; me?: Member; isOrganiser: boolean; active: boolean; onNudge: (m: Member, juz: number) => void; onInvite: () => void }) {
+  split, members, juz, me, isOrganiser, active, onNudge, onInvite,
+}: { split: SplitBy; members: Member[]; juz: Assignment[]; me?: Member; isOrganiser: boolean; active: boolean; onNudge: (m: Member, juz: number) => void; onInvite: () => void }) {
   return (
     <section aria-labelledby="readers" className="mt-10">
       <div className="flex items-center justify-between gap-4">
@@ -560,7 +572,7 @@ function Readers({
                 <p className="font-medium break-words line-clamp-3"><bdi>{m.display_name}</bdi>{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}{m.role === 'organiser' && <span className="ml-1.5 rounded-full bg-olive-tint px-1.5 py-0.5 text-[11px] font-medium text-olive">Organiser</span>}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {m.status === 'invited' && <span className="text-[13px] text-ink-3">Hasn’t joined yet ·</span>}
-                  {theirs.length === 0 && <span className="text-[13px] text-ink-3">No juz yet</span>}
+                  {theirs.length === 0 && <span className="text-[13px] text-ink-3">No {unitOf(split).word} yet</span>}
                   {/* Runs of juz in the same state collapse into one chip, e.g. 1–10, so a long share stays one line. */}
                   {juzRuns(theirs).map((run) => {
                     const c = m.id === me?.id ? MINE : TILE;
@@ -584,13 +596,14 @@ function Readers({
   );
 }
 
-function activityVerb(a: Activity, byId: Map<string, Member>, meId?: string) {
+function activityVerb(a: Activity, split: SplitBy, byId: Map<string, Member>, meId?: string) {
   const n = a.juz_number;
+  const w = unitOf(split).word;
   switch (a.activity_type) {
     case 'juz_assigned': {
       const id = (a.metadata as { assignee_id?: string } | null)?.assignee_id;
       const who = id === meId ? 'you' : byId.get(id ?? '')?.display_name ?? 'a reader';
-      return `gave juz ${n} to ${who}`;
+      return `gave ${w} ${n} to ${who}`;
     }
     case 'circle_created': return 'started the circle';
     case 'participant_joined': return 'joined';
@@ -599,26 +612,27 @@ function activityVerb(a: Activity, byId: Map<string, Member>, meId?: string) {
       const m = a.metadata as { heir_id?: string; heir_name?: string } | null;
       return `handed the circle to ${m?.heir_id === meId ? 'you' : byId.get(m?.heir_id ?? '')?.display_name ?? m?.heir_name ?? 'another reader'}`;
     }
-    case 'juz_claimed': return `claimed juz ${n}`;
-    case 'juz_completed': return `completed juz ${n}`;
-    case 'juz_uncompleted': return `reopened juz ${n}`;
-    case 'juz_released': return `released juz ${n}`;
-    case 'juz_reassigned': return `opened juz ${n} for someone else`;
+    case 'juz_claimed': return `claimed ${w} ${n}`;
+    case 'juz_completed': return `completed ${w} ${n}`;
+    case 'juz_uncompleted': return `reopened ${w} ${n}`;
+    case 'juz_released': return `released ${w} ${n}`;
+    case 'juz_reassigned': return `opened ${w} ${n} for someone else`;
     case 'circle_reopened': return 'reopened the circle';
     default: return 'updated the circle';
   }
 }
 
-function sharedOutText(a: Activity) {
+function sharedOutText(a: Activity, split: SplitBy) {
   const m = a.metadata as { member_name?: string; juz?: number[] };
   const list = m.juz ?? [];
-  const label = list.length > 1 && list[list.length - 1] - list[0] === list.length - 1 ? `Juz ${list[0]}–${list[list.length - 1]}` : `Juz ${list.join(', ')}`;
+  const W = unitOf(split).Word;
+  const label = list.length > 1 && list[list.length - 1] - list[0] === list.length - 1 ? `${W} ${list[0]}–${list[list.length - 1]}` : `${W} ${list.join(', ')}`;
   return `${label} ${list.length > 1 ? 'were' : 'was'} shared out because ${m.member_name ?? 'someone'} hadn’t joined`;
 }
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-function Feed({ activity, byId, meId, circleName }: { activity: Activity[]; byId: Map<string, Member>; meId?: string; circleName: string }) {
+function Feed({ split, activity, byId, meId, circleName }: { split: SplitBy; activity: Activity[]; byId: Map<string, Member>; meId?: string; circleName: string }) {
   const [now] = useState(() => new Date());
   if (!activity.length) return null;
   const items = activity.slice(0, 12);
@@ -653,10 +667,10 @@ function Feed({ activity, byId, meId, circleName }: { activity: Activity[]; byId
                       )}
                     <p className="min-w-0 flex-1 text-[15px] leading-snug text-ink-2">
                       {a.activity_type === 'juz_shared_out'
-                        ? <>{sharedOutText(a)}</>
+                        ? <>{sharedOutText(a, split)}</>
                         : a.activity_type === 'circle_completed'
                         ? <><span className="font-medium text-ink">{circleName}</span><span className="block font-semibold" style={{ color: GOLD.text }}>Khatm complete, alhamdulillah</span></>
-                        : <><span className="font-medium text-ink">{actor}</span> {activityVerb(a, byId, meId)}</>}
+                        : <><span className="font-medium text-ink">{actor}</span> {activityVerb(a, split, byId, meId)}</>}
                       <time dateTime={a.created_at} className="ml-1.5 text-[13px] text-ink-3 tabular">{timeAgo(a.created_at)}</time>
                     </p>
                     {a.juz_number && a.activity_type !== 'juz_shared_out' && (
@@ -673,12 +687,12 @@ function Feed({ activity, byId, meId, circleName }: { activity: Activity[]; byId
   );
 }
 
-function NudgeSheet({ target, onClose, onSend, busy }: { target: { member: Member; juz: number; open: boolean } | null; onClose: () => void; onSend: (m: Member, message: string) => void; busy: boolean }) {
+function NudgeSheet({ split, target, onClose, onSend, busy }: { split: SplitBy; target: { member: Member; juz: number; open: boolean } | null; onClose: () => void; onSend: (m: Member, message: string) => void; busy: boolean }) {
   const t = target;
   const [draft, setDraft] = useState<{ key: string; text: string }>({ key: '', text: '' });
   if (!t) return null;
   const key = `${t.member.id}:${t.juz}`;
-  const fallback = `Assalamu alaikum ${shortName(t.member.display_name)}, a gentle reminder about juz ${t.juz}. May Allah make it easy for you.`;
+  const fallback = `Assalamu alaikum ${shortName(t.member.display_name)}, a gentle reminder about ${unitOf(split).word} ${t.juz}. May Allah make it easy for you.`;
   const text = draft.key === key ? draft.text : fallback;
   return (
     <Sheet open={t.open} onOpenChange={(o) => !o && onClose()} title={`Nudge ${t.member.display_name}`} description="They’ll see this the next time they open the circle. Only they can see it, and you can send one a day.">
@@ -768,13 +782,14 @@ function juzRuns(list: Assignment[]) {
  * tile for each. Tapping a tile opens its sheet, which has Read and Done, so the rows don't
  * repeat the same two buttons fifteen times.
  */
-function YourShare({ mine, current, onOpen }: { mine: Assignment[]; current: number; onOpen: (n: number) => void }) {
+function YourShare({ mine, split, current, onOpen }: { mine: Assignment[]; split: SplitBy; current: number; onOpen: (n: number) => void }) {
+  const { word } = unitOf(split);
   const sorted = [...mine].sort((a, b) => a.juz_number - b.juz_number);
   const done = sorted.filter((j) => j.status === 'completed').length;
   return (
     <div className="rounded-[22px] bg-card p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-medium">Your share <span className="font-normal text-ink-3 tabular">· {sorted.length} juz</span></p>
+        <p className="font-medium">Your share <span className="font-normal text-ink-3 tabular">· {sorted.length} {word}</span></p>
         <p className="shrink-0 text-[13px] text-ink-2 tabular"><span className="font-semibold text-ink">{done}</span> of {sorted.length} done</p>
       </div>
       <div aria-hidden className="mt-2.5 h-1 overflow-hidden rounded-full bg-paper-2">
@@ -786,7 +801,7 @@ function YourShare({ mine, current, onOpen }: { mine: Assignment[]; current: num
           return (
             <li key={j.juz_number}>
               <button type="button" onClick={() => onOpen(j.juz_number)}
-                aria-label={`Juz ${j.juz_number}, ${JUZ_NAMES[j.juz_number - 1]}, ${isDone ? 'done' : isCurrent ? 'reading now' : 'to read'}`}
+                aria-label={`${partLabel(split, j.juz_number)}, ${partName(split, j.juz_number)}, ${isDone ? 'done' : isCurrent ? 'reading now' : 'to read'}`}
                 className={cn('relative grid aspect-square w-full place-items-center rounded-[14px] font-display text-[16px] font-semibold tabular transition-[transform,background-color] duration-150 active:scale-[0.95]',
                   isDone ? 'bg-ink text-white' : isCurrent ? 'bg-card text-ink shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2 text-ink hover:bg-sand')}>
                 {j.juz_number}
@@ -796,39 +811,45 @@ function YourShare({ mine, current, onOpen }: { mine: Assignment[]; current: num
           );
         })}
       </ul>
-      <p className="mt-3 text-[12px] text-ink-3">Tap a juz to read it or mark it done.</p>
+      <p className="mt-3 text-[12px] text-ink-3">Tap a {word} to read it or mark it done.</p>
     </div>
   );
 }
 
 /** A quarter, half, three quarters and the khatm: medals along the progress line, silver as each is reached, gold at the end. */
-const MILESTONES = [
-  { at: 8, mark: '¼', name: 'A quarter', note: '8 juz', cheer: 'A quarter of the Qur’an, mashallah.' },
-  { at: 15, mark: '½', name: 'Halfway', note: '15 juz', cheer: 'Halfway there, mashallah.' },
-  { at: 23, mark: '¾', name: 'Three quarters', note: '23 juz', cheer: 'Three quarters done, mashallah.' },
-  { at: 30, mark: '30', name: 'The khatm', note: 'Khatm', cheer: '' },
-];
+function milestones(split: SplitBy) {
+  const { total, word } = unitOf(split);
+  const q = (f: number) => Math.round(total * f);
+  return [
+    { at: q(0.25), mark: '¼', name: 'A quarter', note: `${q(0.25)} ${word}`, cheer: 'A quarter of the Qur’an, mashallah.' },
+    { at: q(0.5), mark: '½', name: 'Halfway', note: `${q(0.5)} ${word}`, cheer: 'Halfway there, mashallah.' },
+    { at: q(0.75), mark: '¾', name: 'Three quarters', note: `${q(0.75)} ${word}`, cheer: 'Three quarters done, mashallah.' },
+    { at: total, mark: String(total), name: 'The khatm', note: 'Khatm', cheer: '' },
+  ];
+}
 
 const STAR = '20,1 25.56,6.56 33.44,6.56 33.44,14.44 39,20 33.44,25.56 33.44,33.44 25.56,33.44 20,39 14.44,33.44 6.56,33.44 6.56,25.56 1,20 6.56,14.44 6.56,6.56 14.44,6.56';
 
-function Milestones({ completed }: { completed: number }) {
+function Milestones({ completed, split }: { completed: number; split: SplitBy }) {
+  const { total, word } = unitOf(split);
+  const MILESTONES = milestones(split);
   const reduce = useReducedMotion();
   // Medals reached while this screen is open pop in; ones reached before simply sit there.
   const [seen] = useState(completed);
   return (
     <div className="mt-3 px-[15px]">
       <div className="relative h-[34px]">
-        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-valuemin={0} aria-valuemax={30} aria-valuenow={completed} aria-label="Juz completed">
-          <div className="h-full rounded-full bg-ink transition-[width] duration-700 ease-out" style={{ width: `${(completed / 30) * 100}%` }} />
+        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed} aria-label={`${unitOf(split).Word} completed`}>
+          <div className="h-full rounded-full bg-ink transition-[width] duration-700 ease-out" style={{ width: `${(completed / total) * 100}%` }} />
         </div>
         {MILESTONES.map((m) => {
           const reached = completed >= m.at;
           return (
-            <span key={m.at} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${(m.at / 30) * 100}%` }}>
+            <span key={m.at} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${(m.at / total) * 100}%` }}>
               {reached ? (
                 <motion.span className="block" initial={reduce || seen >= m.at ? false : { scale: 0.3, rotate: -45 }} animate={{ scale: 1, rotate: 0 }}
                   transition={{ type: 'spring', stiffness: 320, damping: 15 }}>
-                  <Medal label={m.mark} size={34} gold={m.at === 30} />
+                  <Medal label={m.mark} size={34} gold={m.at === total} />
                 </motion.span>
               ) : (
                 <span className="relative grid size-[30px] place-items-center">
@@ -844,8 +865,8 @@ function Milestones({ completed }: { completed: number }) {
       </div>
       <ul className="relative mt-1 h-4 text-[11px] text-ink-3" aria-label="Milestones">
         {MILESTONES.map((m) => (
-          <li key={m.at} className={cn('absolute -translate-x-1/2 whitespace-nowrap tabular', completed >= m.at && 'font-medium text-ink-2')} style={{ left: `${(m.at / 30) * 100}%` }}>
-            {m.note}<span className="sr-only">: {m.name}, {completed >= m.at ? 'reached' : `${m.at - completed} juz to go`}</span>
+          <li key={m.at} className={cn('absolute -translate-x-1/2 whitespace-nowrap tabular', completed >= m.at && 'font-medium text-ink-2')} style={{ left: `${(m.at / total) * 100}%` }}>
+            {m.note}<span className="sr-only">: {m.name}, {completed >= m.at ? 'reached' : `${m.at - completed} ${word} to go`}</span>
           </li>
         ))}
       </ul>

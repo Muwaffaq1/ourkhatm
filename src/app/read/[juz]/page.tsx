@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: PageProps<'/read/[juz]'>): Pr
 
 export default function ReadPage({ params }: PageProps<'/read/[juz]'>) {
   return (
-    <Suspense fallback={<div className="flex min-h-dvh items-center justify-center gap-2 text-ink-3"><Spinner /> Opening the juz</div>}>
+    <Suspense fallback={<div className="flex min-h-dvh items-center justify-center gap-2 text-ink-3"><Spinner /> Opening the reading</div>}>
       <Reader params={params} />
     </Suspense>
   );
