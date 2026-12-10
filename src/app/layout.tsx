@@ -14,7 +14,15 @@ export const metadata: Metadata = {
   applicationName: 'ourkhatm',
   // Added to an iPhone home screen it opens full screen, under a dark status bar that matches the band.
   appleWebApp: { capable: true, title: 'ourkhatm', statusBarStyle: 'black-translucent' },
-  icons: { apple: '/icons/apple-touch-icon.png' },
+  // The logo in the browser tab, and on the home screen when installed (the manifest covers Android).
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+      { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: { url: '/icons/apple-touch-icon.png', sizes: '180x180' },
+  },
   formatDetection: { telephone: false },
 };
 
