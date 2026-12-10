@@ -10,7 +10,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://127.0.0.1:3000'),
   title: { default: 'ourkhatm — complete the Qur’an, together', template: '%s · ourkhatm' },
   description: 'Share a link, split the 30 juz, and finish the Qur’an together, in Ramadan or any time of year. No sign-up.',
-  openGraph: { title: 'ourkhatm', description: 'Complete the Qur’an, together.', type: 'website' },
+  // The card a shared link unfolds into (WhatsApp, iMessage, X, Slack). public/og.png is 1200x630.
+  openGraph: {
+    title: 'ourkhatm: complete the Qur’an, together',
+    description: 'Share one link with your family. Everyone takes a juz, and you finish the Qur’an between you.',
+    type: 'website',
+    siteName: 'ourkhatm',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'ourkhatm: a circle’s 30 juz filling in as each person reads theirs' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/og.png'] },
   applicationName: 'ourkhatm',
   // Added to an iPhone home screen it opens full screen, under a dark status bar that matches the band.
   // iOS 26.1+ lays a system blur over the top of installed apps that draw under the status bar
