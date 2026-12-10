@@ -88,6 +88,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   }, [theme]);
   const sentinel = useRef<HTMLDivElement>(null);
 
+
   // Callers set status to 'loading' first; the first page starts in that state.
   const loadPage = useCallback((page: number) =>
     fetchPage(n, page).then(
@@ -99,13 +100,51 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
     ), [n]);
 
   useEffect(() => { loadPage(1); }, [loadPage]);
+  const next = pages.length ? pages[pages.length - 1].page + 1 : 1;
+
+  // Switching views keeps your place: the page you were on, at the top of the screen.
+  // Page view opens straight onto that page, filling the screen, with the bars tucked away.
+  const view = prefs.view;
+  const switchView = (v: Prefs['view']) => {
+    const at = progress.page || JUZ_START[n - 1];
+    setPrefs({ view: v });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      landOn(document.querySelector(`[data-page="${at}"]`) ? at : Number(document.querySelector<HTMLElement>('[data-page]')?.dataset.page ?? 0), 0);
+      if (v === 'page') chrome.hide();
+    }));
+  };
+
+  // Page view reads like a book: each page settles to fill the screen.
+  useEffect(() => {
+    if (prefs.view !== 'page') return;
+    const html = document.documentElement;
+    html.style.scrollSnapType = 'y proximity';
+    return () => { html.style.scrollSnapType = ''; };
+  }, [prefs.view]);
+
+  const resume = useResume(n, progress.page);
+  const { target: resumeTarget, arrived } = resume;
+  const hideChrome = chrome.hide;
+  // Load forward until the saved page exists, then land on it.
+  useEffect(() => {
+    if (!resumeTarget || !pages.length) return;
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-page="${resumeTarget}"]`);
+      if (el) {
+        landOn(resumeTarget, view === 'page' ? 0 : 8);
+        hideChrome();
+        arrived();
+      } else if (status === 'idle') { setStatus('loading'); loadPage(next); }
+      else if (status === 'done' || status === 'error') arrived();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [resumeTarget, pages.length, status, next, view, loadPage, hideChrome, arrived]);
 
   // The basmala shown above surahs comes from the API too (Qur’an 1:1), never typed by hand.
   useEffect(() => {
     fetch('/api/quran/verse/1:1?v=3').then((r) => r.json()).then((v) => setBismillah(v.arabic)).catch(() => {});
   }, []);
 
-  const next = pages.length ? pages[pages.length - 1].page + 1 : 1;
   useEffect(() => {
     const el = sentinel.current;
     if (!el || status !== 'idle') return;
@@ -151,11 +190,11 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       </div>
 
       {/* Tapping the text shows or hides the bars, as in a reading app. */}
-      <main className={cn('mx-auto max-w-[720px] pb-36', prefs.view === 'page' ? 'px-2 sm:px-5' : 'px-5')} onClick={chrome.onTap}>
+      <main className={cn('mx-auto max-w-[720px]', prefs.view === 'page' ? 'px-1.5 pb-24 sm:px-5' : 'px-5 pb-36')} onClick={chrome.onTap}>
         {/* Switch between reading the page as in a printed mushaf and reading verse by verse. */}
         <div role="tablist" aria-label="Reading view" className="relative z-10 mx-auto -mt-6 mb-2 grid max-w-[320px] grid-cols-2 rounded-full bg-card p-1 shadow-[var(--shadow-pop)]">
           {([['verse', 'Verse by verse'], ['page', 'Page']] as const).map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={prefs.view === v} onClick={() => setPrefs({ view: v })}
+            <button key={v} type="button" role="tab" aria-selected={prefs.view === v} onClick={() => switchView(v)}
               className={cn('h-10 rounded-full text-[14px] font-medium transition-colors duration-150', prefs.view === v ? 'bg-ink text-card' : 'text-ink-2 hover:text-ink')}>
               {label}
             </button>
@@ -192,6 +231,18 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
           <div className="py-12 text-center">
             <p className="font-display text-2xl font-semibold">End of juz {n}</p>
             <p className="mt-2 text-ink-2">May Allah accept it from you.</p>
+          </div>
+        )}
+        {resume.notice && (
+          <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-40 flex justify-center px-4">
+            <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#141414] py-1.5 pr-1.5 pl-4 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">
+              <span>Picked up at page {resume.notice}</span>
+              <button type="button" onClick={() => { resume.dismiss(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                className="ml-2 rounded-full bg-white/12 px-3 py-1.5 text-[13px] font-medium hover:bg-white/20">Start of juz</button>
+              <button type="button" onClick={resume.dismiss} aria-label="Dismiss" className="grid size-8 place-items-center rounded-full text-white/60 hover:text-white">
+                <svg viewBox="0 0 16 16" aria-hidden className="size-3.5"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              </button>
+            </div>
           </div>
         )}
         <p className="mt-6 text-center text-[12px] text-ink-3">Arabic text (Uthmani) and Sahih International translation from the Quran Foundation.</p>
@@ -314,7 +365,7 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
   };
 
   return (
-    <div className="mt-6 flex flex-col gap-5">
+    <div className="mt-4 flex flex-col">
       {order.map((p, pi) => {
         const lines = pages.get(p)!;
         const filled = [...lines.keys()];
@@ -351,11 +402,14 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
           rows.push(<div key={l} aria-hidden>&nbsp;</div>);
         }
         return (
-          <section key={p} data-page={p} aria-label={`Page ${p}`} className="rounded-[22px] bg-card p-1.5 shadow-[var(--shadow-card)] sm:p-2">
-            {/* Line size follows the page width, so a printed line always fits; the size setting caps it. */}
-            <div lang="ar" className="quran rounded-[17px] px-2.5 py-4 text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] [container-type:inline-size] sm:px-6">
-              <FitLines size={size}>{rows}</FitLines>
-              <p className="mt-3 text-center font-sans text-[13px] text-ink-3 tabular" dir="ltr"><span className="quran text-[15px]">{toArabicDigits(p)}</span> · Page {p}</p>
+          // Each page fills the screen, like a printed page: full pages spread their 15 lines top to bottom.
+          <section key={p} data-page={p} aria-label={`Page ${p}`} className="flex min-h-[100svh] snap-start flex-col py-1.5">
+            <div className="flex flex-1 flex-col rounded-[22px] bg-card p-1.5 shadow-[var(--shadow-card)] sm:p-2">
+              {/* Line size follows the page width, so a printed line always fits; the size setting caps it. */}
+              <div lang="ar" className="quran flex flex-1 flex-col rounded-[17px] px-2.5 pt-6 pb-4 text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] [container-type:inline-size] sm:px-6">
+                <FitLines size={size} spread={rows.length >= 13}>{rows}</FitLines>
+                <p className="mt-4 text-center font-sans text-[13px] text-ink-3 tabular" dir="ltr"><span className="quran text-[15px]">{toArabicDigits(p)}</span> · Page {p}</p>
+              </div>
             </div>
           </section>
         );
@@ -371,7 +425,7 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
  */
 const MIN_PAGE_SIZE = 18;
 
-function FitLines({ size, children }: { size: number; children: React.ReactNode }) {
+function FitLines({ size, spread, children }: { size: number; spread?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -391,7 +445,7 @@ function FitLines({ size, children }: { size: number; children: React.ReactNode 
     ro.observe(el.parentElement ?? el);
     return () => ro.disconnect();
   }, [size, children]);
-  return <div ref={ref} style={{ fontSize: size, lineHeight: 2.05 }}>{children}</div>;
+  return <div ref={ref} className={cn('flex flex-1 flex-col', spread ? 'justify-between' : 'justify-start')} style={{ fontSize: size, lineHeight: 2.05 }}>{children}</div>;
 }
 
 /**
@@ -417,7 +471,8 @@ function useImmersive() {
     if (window.getSelection()?.toString()) return;  // selecting text, not tapping
     setShown((v) => !v);
   }, []);
-  return { shown, onTap };
+  const hide = useCallback(() => setShown(false), []);
+  return { shown, onTap, hide };
 }
 
 /** An eight-point star (the app's medal shape) centred at cx, cy. */
@@ -508,4 +563,64 @@ function useReadingProgress(juz: number) {
     return () => { window.removeEventListener('scroll', onScroll); window.clearInterval(t); cancelAnimationFrame(frame); };
   }, [juz]);
   return state;
+}
+
+/**
+ * Remembers the page you were on in each juz (on this device) and brings you back to it.
+ * Returns the page to scroll to on arrival, and a short notice once you're there.
+ */
+const POS_KEY = (juz: number) => `ourkhatm:pos:${juz}`;
+
+function useResume(juz: number, page: number) {
+  // A saved page past the start of the juz is where we go back to.
+  const [target, setTarget] = useState<number | null>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY(juz)) ?? 'null') as { page: number } | null;
+      return saved && saved.page > JUZ_START[juz - 1] && saved.page < JUZ_START[juz] ? saved.page : null;
+    } catch { return null; }   // nothing saved, private mode, or rendering on the server
+  });
+  const [notice, setNotice] = useState<number | null>(null);
+
+  // Save as you read, once we're past restoring.
+  useEffect(() => {
+    if (!page || target) return;
+    try { localStorage.setItem(POS_KEY(juz), JSON.stringify({ page, at: Date.now() })); } catch { /* private mode */ }
+  }, [juz, page, target]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const arrived = useCallback(() => { if (target) setNotice(target); setTarget(null); }, [target]);
+  const dismiss = useCallback(() => setNotice(null), []);
+  return { target, notice, arrived, dismiss };
+}
+
+/**
+ * Scrolls a page to the top of the screen, then keeps it there for a moment while the
+ * pages above finish sizing their text (which changes their height), unless you scroll first.
+ */
+function landOn(page: number, offset: number) {
+  if (!page) return;
+  const go = () => {
+    const el = document.querySelector<HTMLElement>(`[data-page="${page}"]`);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'instant' });
+    return window.scrollY;
+  };
+  let expected = go();
+  let stopped = false;
+  const stop = () => { stopped = true; };
+  window.addEventListener('wheel', stop, { once: true, passive: true });
+  window.addEventListener('touchstart', stop, { once: true, passive: true });
+  window.addEventListener('keydown', stop, { once: true });
+  for (const ms of [120, 350, 800, 1500]) {
+    setTimeout(() => {
+      if (stopped || Math.abs(window.scrollY - expected) > 400) return;  // the reader has moved on
+      expected = go();
+    }, ms);
+  }
+  document.fonts?.ready.then(() => { if (!stopped) expected = go(); });
+  setTimeout(() => { window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); }, 1600);
 }
