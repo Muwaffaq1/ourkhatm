@@ -12,7 +12,7 @@ type Member = { id: string; user_id: string | null; display_name: string; role: 
 type Row = {
   id: string; circle_id: string; role: string;
   circles: {
-    name: string; invite_code: string; status: string; target_label: string | null; target_date: string | null;
+    name: string; invite_code: string; status: string; created_by: string; target_label: string | null; target_date: string | null;
     circle_members: Member[];
     juz_assignments: { juz_number: number; status: string; participant_id: string | null }[];
   } | null;
@@ -53,7 +53,7 @@ function CirclesListInner() {
       if (!session.session) return setRows([]);
       const { data, error } = await s
         .from('circle_members')
-        .select('id, circle_id, role, circles(name, invite_code, status, target_label, target_date, circle_members(id, user_id, display_name, role, status, joined_at), juz_assignments(juz_number, status, participant_id))')
+        .select('id, circle_id, role, circles(name, invite_code, status, created_by, target_label, target_date, circle_members(id, user_id, display_name, role, status, joined_at), juz_assignments(juz_number, status, participant_id))')
         .eq('user_id', session.session.user.id)
         .eq('status', 'active')
         .order('joined_at', { ascending: false });
@@ -111,7 +111,9 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
           <div className="min-w-0">
             <p className="truncate font-display text-xl font-semibold">{c.name}</p>
             <p className="mt-0.5 truncate text-[13px] text-ink-3">
-              {row.role === 'organiser' ? 'You started this' : organiser ? `Started by ${organiser.display_name}` : 'Reader'}
+              {row.role === 'organiser'
+                ? (organiser?.user_id === c.created_by ? 'You started this' : 'You look after this')
+                : organiser ? `${organiser.user_id === c.created_by ? 'Started' : 'Looked after'} by ${organiser.display_name}` : 'Reader'}
               {target && ` · ${target.replace(/ · .*$/, '')}`}
               {due && <span className={cn(days !== null && days <= 3 && 'font-medium text-ink')}> · {due}</span>}
             </p>

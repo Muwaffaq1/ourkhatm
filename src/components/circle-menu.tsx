@@ -3,21 +3,24 @@ import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Calendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
-import { Button, Field, Spinner, cn, inputClass } from '@/components/ui';
+import { Avatar, Button, Field, Spinner, cn, inputClass } from '@/components/ui';
+import { personHue } from '@/lib/juz';
 import { targetText } from '@/lib/format';
-import { errorMessage, rpc, type Circle } from '@/lib/khatm/client';
+import { errorMessage, rpc, type Circle, type Member } from '@/lib/khatm/client';
 
-type Action = 'edit' | 'delete' | 'leave';
+type Action = 'edit' | 'delete' | 'leave' | 'handover';
 
 /**
- * The "More" button in the circle header. The organiser can edit or delete the
- * circle; everyone else can leave it. Opens a stacked action sheet: floating rows
+ * The "More" button in the circle header. The organiser can edit the circle, hand it
+ * to another reader and leave, or delete it; everyone else can leave it. Opens a stacked action sheet: floating rows
  * with a detached Cancel.
  */
 export function CircleMenu({
-  circle, isOrganiser, myOpenJuz, readers, completed, onSaved, onGone,
+  circle, isOrganiser, myOpenJuz, readers, completed, others, onSaved, onGone,
 }: {
   circle: Circle; isOrganiser: boolean; myOpenJuz: number[]; readers: number; completed: number;
+  /** Readers who have joined, other than you: who the circle can be handed to. */
+  others: Member[];
   onSaved: () => void; onGone: (what: 'deleted' | 'left') => void;
 }) {
   const [menu, setMenu] = useState(false);
@@ -43,6 +46,7 @@ export function CircleMenu({
               {isOrganiser ? (
                 <>
                   <MenuRow onClick={() => pick('edit')} icon={<PencilIcon />}>Edit circle</MenuRow>
+                  <MenuRow onClick={() => pick('handover')} icon={<LeaveIcon />}>Hand over and leave</MenuRow>
                   <MenuRow onClick={() => pick('delete')} icon={<TrashIcon />} danger>Delete circle</MenuRow>
                 </>
               ) : (
@@ -58,6 +62,8 @@ export function CircleMenu({
 
       {isOrganiser && <EditSheet open={action === 'edit'} onOpenChange={close} circle={circle} onSaved={() => { setAction(null); onSaved(); }} />}
       {isOrganiser && <DeleteSheet open={action === 'delete'} onOpenChange={close} circle={circle} readers={readers} completed={completed} onDone={() => onGone('deleted')} />}
+      {isOrganiser && <HandOverSheet open={action === 'handover'} onOpenChange={close} circle={circle} others={others} myOpenJuz={myOpenJuz}
+        onDelete={() => { setAction(null); setTimeout(() => setAction('delete'), 160); }} onDone={() => onGone('left')} />}
       {!isOrganiser && <LeaveSheet open={action === 'leave'} onOpenChange={close} circle={circle} myOpenJuz={myOpenJuz} onDone={() => onGone('left')} />}
     </>
   );
@@ -211,6 +217,77 @@ function LeaveSheet({ open, onOpenChange, circle, myOpenJuz, onDone }: {
         </Button>
         <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Stay</Button>
       </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------- Hand over */
+
+function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete, onDone }: {
+  open: boolean; onOpenChange: (o: boolean) => void; circle: Circle; others: Member[]; myOpenJuz: number[];
+  onDelete: () => void; onDone: () => void;
+}) {
+  const [heir, setHeir] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const safe = useRef<HTMLButtonElement>(null);
+  const chosen = others.find((m) => m.id === heir);
+  const go = async () => {
+    if (!chosen) return;
+    setBusy(true); setError(undefined);
+    try { await rpc('hand_over_circle', { p_circle: circle.id, p_member: chosen.id, p_leave: true }); onDone(); }
+    catch (err) { setError(errorMessage(err)); setBusy(false); }
+  };
+  const first = (m: Member) => m.display_name.split(/\s+/)[0];
+  const list = myOpenJuz.length === 1 ? `Juz ${myOpenJuz[0]}` : `Juz ${myOpenJuz.slice(0, -1).join(', ')} and ${myOpenJuz[myOpenJuz.length - 1]}`;
+
+  return (
+    <Sheet open={open} onOpenChange={(o) => { if (!busy) { setError(undefined); setHeir(null); onOpenChange(o); } }} initialFocus={safe}
+      overline="Hand over and leave" title="Who should look after the circle?" className="max-h-[calc(100dvh-8px)] overflow-y-auto"
+      description={others.length ? 'They’ll be able to edit it, invite people and send reminders. Then you’ll leave.' : undefined}>
+      {others.length === 0 ? (
+        <div className="pb-6">
+          <p className="text-[15px] leading-relaxed text-ink-2">No one else has joined yet. Once someone joins, you can hand the circle to them. If you don’t need it any more, you can delete it.</p>
+          <div className="mt-5 flex flex-col gap-2">
+            <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)}>Close</Button>
+            <Button type="button" variant="danger" onClick={onDelete}>Delete circle instead</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="pb-6">
+          <fieldset>
+            <legend className="sr-only">Choose the new organiser</legend>
+            <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto p-0.5">
+              {others.map((m) => {
+                const on = heir === m.id;
+                return (
+                  <label key={m.id}
+                    className={cn('flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2 transition-shadow duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
+                      on ? 'bg-paper-2 shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-card shadow-[0_0_0_1px_var(--color-line-2)] hover:shadow-[0_0_0_1px_var(--color-ink-3)]')}>
+                    <input type="radio" name="heir" value={m.id} checked={on} onChange={() => setHeir(m.id)} className="sr-only" />
+                    <Avatar name={m.display_name} colors={personHue(m.id)} size={34} ring={false} />
+                    <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-ink">{m.display_name}</span>
+                    <span aria-hidden className={cn('grid size-5 place-items-center rounded-full', on ? 'bg-ink' : 'shadow-[0_0_0_1.5px_var(--color-ink-3)]')}>
+                      {on && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <ul className="mt-4 flex flex-col gap-2 rounded-2xl bg-paper-2 px-4 py-3.5 text-[15px] text-ink-2">
+            {myOpenJuz.length > 0 && <li className="flex gap-2.5"><Dot />{list} {myOpenJuz.length === 1 ? 'goes' : 'go'} back to open, so someone else can read {myOpenJuz.length === 1 ? 'it' : 'them'}.</li>}
+            <li className="flex gap-2.5"><Dot />Any juz you’ve finished stay counted. You can come back with the circle’s link.</li>
+          </ul>
+          {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
+          <div className="mt-5 flex flex-col gap-2">
+            <Button type="button" onClick={go} disabled={busy || !chosen}>
+              {busy ? <><Spinner /> Handing over</> : chosen ? `Hand over to ${first(chosen)} and leave` : 'Choose someone first'}
+            </Button>
+            <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      )}
     </Sheet>
   );
 }

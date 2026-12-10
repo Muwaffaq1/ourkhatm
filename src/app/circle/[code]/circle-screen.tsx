@@ -169,7 +169,7 @@ function Dashboard({
             <svg viewBox="0 0 16 16" aria-hidden className="size-4"><path d="M8 2v8M4.5 5.5 8 2l3.5 3.5M3 9.5V13h10V9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Invite
           </Button>
-          <CircleMenu circle={circle} isOrganiser={isOrganiser} readers={joined.length} completed={completed}
+          <CircleMenu circle={circle} isOrganiser={isOrganiser} readers={joined.length} completed={completed} others={joined.filter((m) => m.id !== me?.id)}
             myOpenJuz={mine.filter((j) => j.status === 'in_progress').map((j) => j.juz_number)}
             onSaved={() => { refresh(['circles']); toast({ text: 'Circle updated.' }); }}
             onGone={(what) => router.replace(`/circles?${what}=1`)} />
@@ -184,7 +184,10 @@ function Dashboard({
           const org = members.find((m) => m.role === 'organiser');
           return (
             <Chip lead={org ? <Avatar name={org.display_name} colors={personHue(org.id)} size={22} ring={false} /> : undefined}>
-              {isOrganiser ? 'You started this circle' : `Started by ${org?.display_name ?? 'the organiser'}`}
+              {/* After a hand-over, the organiser may not be the person who started it. */}
+              {isOrganiser
+                ? (circle.created_by === userId ? 'You started this circle' : 'You look after this circle')
+                : org?.user_id === circle.created_by ? `Started by ${org?.display_name ?? 'the organiser'}` : `Looked after by ${org?.display_name ?? 'the organiser'}`}
             </Chip>
           );
         })()}
@@ -584,6 +587,10 @@ function activityVerb(a: Activity, byId: Map<string, Member>, meId?: string) {
     case 'circle_created': return 'started the circle';
     case 'participant_joined': return 'joined';
     case 'participant_left': return 'left the circle';
+    case 'organiser_changed': {
+      const m = a.metadata as { heir_id?: string; heir_name?: string } | null;
+      return `handed the circle to ${m?.heir_id === meId ? 'you' : byId.get(m?.heir_id ?? '')?.display_name ?? m?.heir_name ?? 'another reader'}`;
+    }
     case 'juz_claimed': return `claimed juz ${n}`;
     case 'juz_completed': return `completed juz ${n}`;
     case 'juz_uncompleted': return `reopened juz ${n}`;
