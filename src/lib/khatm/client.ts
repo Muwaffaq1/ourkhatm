@@ -65,7 +65,14 @@ export function hasCode(err: unknown, code: string) {
 }
 
 /** Every visitor gets an anonymous Supabase user the first time they act. No sign-up wall. */
-export async function ensureSession() {
+let signingIn: Promise<string> | null = null;
+export function ensureSession() {
+  // Several parts of a page can ask at once; they must share one anonymous user, not make two.
+  signingIn ??= startSession().finally(() => { signingIn = null; });
+  return signingIn;
+}
+
+async function startSession() {
   const supabase = supabaseBrowser();
   const { data } = await supabase.auth.getSession();
   if (data.session) return data.session.user.id;

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Inter_Tight } from 'next/font/google';
 import './globals.css';
+import { HandoverFinisher } from '@/components/handover-finisher';
 
 // Inter for text, Inter Tight for headings and numbers. The Qur'an is set in KFGQPC Hafs (see globals.css).
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
@@ -47,7 +48,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${inter.variable} ${interTight.variable} antialiased`}>
-      <body className="grain">{children}</body>
+      <body className="grain"><HandoverFinisher />{children}</body>
     </html>
   );
 }
