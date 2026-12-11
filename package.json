@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "check:pages": "MUSHAF_CHECK_URL=${MUSHAF_CHECK_URL:-http://127.0.0.1:3000} vitest run src/lib/quran/pages.full.test.ts"
   },
   "dependencies": {
     "@fontsource/amiri-quran": "^5.3.1",

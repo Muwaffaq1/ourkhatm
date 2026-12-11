@@ -7,6 +7,7 @@ import { BandArt } from '@/components/band-art';
 import { Button, Medal, Spinner, buttonClass, cn } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { JUZ_NAMES, partPlace, tileStyle } from '@/lib/juz';
+import { fixPageTurns, HIZB_PAGES, JUZ_START } from '@/lib/quran/pages';
 
 type Word = { t: string; line: number; page: number; end: boolean };
 type Verse = { key: string; chapter: number; number: number; arabic: string; translation: string; page?: number; words?: Word[] };
@@ -45,22 +46,6 @@ const THEMES: Record<Theme, { label: string; vars: Record<string, string> }> = {
     },
   },
 };
-
-/** First page of each juz in the 604-page Madani mushaf (juz 30 ends on 604). */
-const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582, 605];
-
-/**
- * First and last mushaf page of each hizb, read from the Quran Foundation's verse data.
- * A hizb can start or end partway down a page, so neighbours can share one.
- */
-const HIZB_PAGES: [number, number][] = [
-  [1, 11], [11, 21], [22, 31], [32, 41], [42, 51], [51, 62], [62, 72], [72, 81], [82, 92], [92, 101],
-  [102, 112], [112, 121], [121, 131], [132, 141], [142, 150], [151, 161], [162, 172], [173, 181], [182, 192], [192, 201],
-  [201, 211], [212, 221], [222, 231], [231, 241], [242, 251], [252, 261], [262, 272], [272, 281], [282, 292], [292, 301],
-  [302, 312], [312, 321], [322, 331], [332, 341], [342, 351], [352, 361], [362, 371], [371, 381], [382, 391], [392, 401],
-  [402, 413], [413, 421], [422, 431], [431, 441], [442, 451], [451, 461], [462, 471], [472, 481], [482, 491], [491, 502],
-  [502, 513], [513, 521], [522, 531], [531, 541], [542, 552], [553, 561], [562, 571], [572, 581], [582, 591], [591, 604],
-];
 
 /** What's being read: a whole juz, or one hizb of it. Pages are the mushaf pages it spans. */
 type Part = { juz: number; hizb: number | null; start: number; end: number; key: string; word: 'juz' | 'hizb' };
@@ -369,31 +354,6 @@ function SurahHeader({ ch, from, bismillah, framed = true }: { ch: Chapter; from
       {bismillah && <p lang="ar" className="quran mt-3 text-[24px] text-ink">{bismillah}</p>}
     </div>
   );
-}
-
-/**
- * The Quran Foundation's word data gets the page wrong at some page turns, though never
- * the line: the end of a page can come back tagged with the next page (87:11–15 sit on
- * lines 14–15 of page 591 but say 592), and the start of a page with the one before (5:77
- * opens page 121 but says 120). Left alone, those lines land on the wrong page, over that
- * page's own lines. So pages are counted from the lines instead: the reading starts on its
- * first word's page, and a new page begins whenever the line number goes back up the page.
- * Checked against all 6,236 verses: every one of the 604 pages comes out whole and in order.
- */
-function fixPageTurns(verses: Verse[]): Verse[] {
-  let prev: { page: number; line: number } | null = null;
-  return verses.map((v) => {
-    if (!v.words?.length) return v;
-    let changed = false;
-    const words = v.words.map((w) => {
-      const page: number = prev ? (w.line < prev.line ? prev.page + 1 : prev.page) : w.page;
-      prev = { page, line: w.line };
-      if (page === w.page) return w;
-      changed = true;
-      return { ...w, page };
-    });
-    return changed ? { ...v, words, page: words[0].page } : v;
-  });
 }
 
 /**
