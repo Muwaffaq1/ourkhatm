@@ -1,4 +1,5 @@
 import 'server-only';
+import { tajweedPieces, type TajweedPiece } from './tajweed';
 
 /**
  * Quran Foundation Content API client (server only: the client secret never reaches the browser).
@@ -48,13 +49,14 @@ export type Verse = {
   translation: string;
   page?: number;      // Madani mushaf page (1–604)
   words?: Word[];     // with their printed line, for the page view
+  tajweed?: TajweedPiece[]; // the same ayah in Uthmani script, split by tajweed rule (QF text_uthmani_tajweed)
 };
 
 /** One word (or verse-end marker) and where it sits in the 15-line Madani mushaf. */
 export type Word = { t: string; line: number; page: number; end: boolean };
 type RawWord2 = { text_qpc_hafs: string; line_number: number; page_number: number; char_type_name: string };
 
-type RawVerse = { verse_key: string; verse_number: number; text_qpc_hafs: string; page_number?: number; translations?: { text: string }[] };
+type RawVerse = { verse_key: string; verse_number: number; text_qpc_hafs: string; text_uthmani_tajweed?: string; page_number?: number; translations?: { text: string }[] };
 type RawJuzVerse = RawVerse & { words?: RawWord2[]; hizb_number?: number };
 
 /** Strip footnote markers and any markup from translation text. */
@@ -64,7 +66,7 @@ const plain = (html: string) =>
 type JuzResponse = { verses: RawJuzVerse[]; pagination: { current_page: number; total_pages: number; total_records: number } };
 
 const juzUrl = (juz: number, page: number, translation: number) =>
-  `/verses/by_juz/${juz}?fields=text_qpc_hafs,page_number,hizb_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`;
+  `/verses/by_juz/${juz}?fields=text_qpc_hafs,text_uthmani_tajweed,page_number,hizb_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`;
 
 const toVerse = (v: RawJuzVerse): Verse => ({
   key: v.verse_key,
@@ -74,6 +76,7 @@ const toVerse = (v: RawJuzVerse): Verse => ({
   translation: plain(v.translations?.[0]?.text ?? ''),
   page: v.page_number,
   words: (v.words ?? []).map((w) => ({ t: w.text_qpc_hafs, line: w.line_number, page: w.page_number, end: w.char_type_name === 'end' })),
+  tajweed: tajweedPieces(v.text_uthmani_tajweed),
 });
 
 /**
@@ -92,7 +95,7 @@ export async function hizbVerses(hizb: number, translation = DEFAULT_TRANSLATION
 
 export async function juzPage(juz: number, page = 1, translation = DEFAULT_TRANSLATION) {
   const data = await qf<JuzResponse>(
-    `/verses/by_juz/${juz}?fields=text_qpc_hafs,page_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`,
+    `/verses/by_juz/${juz}?fields=text_qpc_hafs,text_uthmani_tajweed,page_number&translations=${translation}&words=true&word_fields=text_qpc_hafs,line_number,page_number&per_page=50&page=${page}`,
   );
   const verses: Verse[] = data.verses.map((v) => ({
     key: v.verse_key,
@@ -102,6 +105,7 @@ export async function juzPage(juz: number, page = 1, translation = DEFAULT_TRANS
     translation: plain(v.translations?.[0]?.text ?? ''),
     page: v.page_number,
     words: (v.words ?? []).map((w) => ({ t: w.text_qpc_hafs, line: w.line_number, page: w.page_number, end: w.char_type_name === 'end' })),
+    tajweed: tajweedPieces(v.text_uthmani_tajweed),
   }));
   return { verses, page: data.pagination.current_page, totalPages: data.pagination.total_pages, totalVerses: data.pagination.total_records };
 }
