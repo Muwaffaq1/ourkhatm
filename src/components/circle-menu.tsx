@@ -188,7 +188,7 @@ function DeleteSheet({ open, onOpenChange, circle, readers, completed, onDone }:
       </ul>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex flex-col gap-2 pb-6">
-        <Button type="button" onClick={go} disabled={busy} className="bg-danger text-white hover:bg-[#a72d23]">
+        <Button type="button" onClick={go} disabled={busy} className="bg-danger-solid text-white hover:bg-danger-hover">
           {busy ? <><Spinner /> Deleting</> : 'Delete for everyone'}
         </Button>
         <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Keep the circle</Button>
@@ -221,7 +221,7 @@ function LeaveSheet({ open, onOpenChange, circle, myOpenJuz, onDone }: {
       </ul>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-tint px-4 py-3 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex flex-col gap-2 pb-6">
-        <Button type="button" onClick={go} disabled={busy} className="bg-danger text-white hover:bg-[#a72d23]">
+        <Button type="button" onClick={go} disabled={busy} className="bg-danger-solid text-white hover:bg-danger-hover">
           {busy ? <><Spinner /> Leaving</> : 'Leave circle'}
         </Button>
         <Button ref={safe} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Stay</Button>
@@ -278,7 +278,7 @@ function HandOverSheet({ open, onOpenChange, circle, others, myOpenJuz, onDelete
                     <Avatar name={m.display_name} colors={personHue(m.id)} size={34} ring={false} />
                     <span className="min-w-0 flex-1 text-[16px] font-medium text-ink break-words line-clamp-3"><bdi>{m.display_name}</bdi></span>
                     <span aria-hidden className={cn('grid size-5 place-items-center rounded-full', on ? 'bg-ink' : 'shadow-[0_0_0_1.5px_var(--color-ink-3)]')}>
-                      {on && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                      {on && <svg viewBox="0 0 12 12" className="size-3 text-on-ink"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                     </span>
                   </label>
                 );

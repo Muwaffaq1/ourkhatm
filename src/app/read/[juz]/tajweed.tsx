@@ -44,10 +44,10 @@ export function TajweedText({ pieces, theme }: { pieces: TajweedPiece[]; theme: 
 /**
  * A compact colour key for reading settings: one small chip per rule, so it stays a few lines
  * tall. What each rule means shows when a coloured letter is tapped in the reader. The settings
- * sheet keeps the app's light surface whatever the page colour, so the key uses the day colours.
+ * sheet takes the app's surface whatever the page colour, so the key follows the app's mode.
  */
-export function TajweedKey() {
-  const c = COLOURS.day;
+export function TajweedKey({ dark = false }: { dark?: boolean }) {
+  const c = COLOURS[dark ? 'night' : 'day'];
   return (
     <div>
       <ul className="flex flex-wrap gap-x-3 gap-y-1.5" aria-label="Tajweed colour key">

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Inter_Tight } from 'next/font/google';
 import './globals.css';
 import { HandoverFinisher } from '@/components/handover-finisher';
+import { THEME_SCRIPT } from '@/lib/theme-script';
 
 // Inter for text, Inter Tight for headings and numbers. The Qur'an is set in KFGQPC Hafs (see globals.css).
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
@@ -38,8 +39,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Every screen opens with the dark band, so the browser bar matches it.
+  // Every screen opens with the dark band, in light and dark mode alike, so the browser bar matches it.
   themeColor: '#141414',
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -47,7 +49,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} antialiased`}>
+    // The head script sets data-theme before React loads, so the server's markup won't match it.
+    <html lang="en" className={`${inter.variable} ${interTight.variable} antialiased`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body className="grain"><HandoverFinisher />{children}</body>
     </html>
   );

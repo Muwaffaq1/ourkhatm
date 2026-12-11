@@ -104,7 +104,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
                       <button key={p.member_id} type="button" aria-pressed={on} onClick={() => { setPick(p.member_id); setError(undefined); }}
                         className={cn('flex items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-150',
                           on ? 'bg-card shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2/70 hover:bg-sand/70')}>
-                        <Avatar name={p.display_name} colors={{ solid: on ? TILE.solid : TILE.tint, on: on ? '#fff' : TILE.deep }} size={34} ring={false} />
+                        <Avatar name={p.display_name} colors={{ solid: on ? TILE.solid : TILE.tint, on: on ? TILE.on : TILE.deep }} size={34} ring={false} />
                         <span className="min-w-0 flex-1 font-medium break-words line-clamp-3"><bdi>{p.display_name}</bdi></span>
                         <span className="shrink-0 text-[13px] text-ink-3 tabular">{juzRange(p.juz, unit)}</span>
                       </button>

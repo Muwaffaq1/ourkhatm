@@ -46,8 +46,9 @@ export const readHref = (split: SplitBy, n: number, code?: string | null) => {
 };
 
 /** One palette for every juz: terracotta tiles, olive for your own. */
-export const TILE = { solid: '#1c1c1c', deep: '#5a5853', tint: '#eeede9', tintLine: '#d8d6d0', on: '#ffffff' };
-export const MINE = { solid: '#141414', deep: '#000000', tint: '#efefec', tintLine: '#d4d3ce', on: '#ffffff' };
+/** CSS colours (theme tokens in globals.css), so tiles follow light and dark mode. */
+export const TILE = { solid: 'var(--color-tile)', deep: 'var(--color-tile-deep)', tint: 'var(--color-tile-tint)', tintLine: 'var(--color-tile-line)', on: 'var(--color-tile-on)' };
+export const MINE = { solid: 'var(--color-mine)', deep: 'var(--color-mine-deep)', tint: 'var(--color-mine-tint)', tintLine: 'var(--color-mine-line)', on: 'var(--color-mine-on)' };
 
 export const tileStyle = {
   ['--tile' as string]: TILE.solid, ['--tile-deep' as string]: TILE.deep, ['--tile-tint' as string]: TILE.tint,
@@ -55,13 +56,9 @@ export const tileStyle = {
 } as React.CSSProperties;
 
 /** Soft pastel avatar tones, picked by member id. */
-const PEOPLE = [
-  { solid: '#ece6f6', on: '#4f3f7a', deep: '#6b5aa0' },
-  { solid: '#fbe3f0', on: '#87355f', deep: '#b24a80' },
-  { solid: '#d6eee2', on: '#28654a', deep: '#358562' },
-  { solid: '#fbe6db', on: '#8a4527', deep: '#b55d35' },
-  { solid: '#dcebf8', on: '#2c5781', deep: '#3b72a8' },
-];
+const PEOPLE = [1, 2, 3, 4, 5].map((i) => ({
+  solid: `var(--color-person-${i})`, on: `var(--color-person-${i}-on)`, deep: `var(--color-person-${i}-deep)`,
+}));
 
 export function personHue(id: string) {
   let h = 0;

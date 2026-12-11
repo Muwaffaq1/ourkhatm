@@ -153,7 +153,7 @@ export function Celebration({
         >
           <div className="flex items-center justify-between">
             <h2 id="dua-title" className="font-display text-xl font-semibold">A dua to close your khatm</h2>
-            <span className="grid size-7 place-items-center rounded-full bg-ink text-white"><CheckIcon className="size-3.5" /></span>
+            <span className="grid size-7 place-items-center rounded-full bg-ink text-on-ink"><CheckIcon className="size-3.5" /></span>
           </div>
           {dua === undefined && <div className="mt-5 h-28 animate-pulse rounded-2xl bg-paper-2" aria-label="Loading dua" />}
           {dua === null && <p className="mt-4 text-[15px] text-ink-2">The dua couldn’t load right now. Check your connection and reopen this page.</p>}

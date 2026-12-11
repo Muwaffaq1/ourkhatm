@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ThemePicker } from '@/components/theme-picker';
 import { HeroMosaic } from '@/components/hero-mosaic';
 import { BandArt } from '@/components/band-art';
 import { ContinueChip, YourCirclesButton } from '@/components/home-circles';
@@ -55,7 +56,7 @@ export default function Home() {
                 <div aria-hidden className="relative grid h-[168px] place-items-center bg-paper-2/70 px-5">{s.art}</div>
                 <div className="p-5 pt-4">
                   <div className="flex items-center gap-2.5">
-                    <StarNumber n={i + 1} size={30} fill="var(--color-ink)" color="#fff" />
+                    <StarNumber n={i + 1} size={30} fill="var(--color-ink)" color="var(--color-on-ink)" />
                     <h3 className="font-display text-[19px] font-semibold tracking-[-0.02em]">{s.title}</h3>
                   </div>
                   <p className="mt-2.5 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
@@ -83,6 +84,7 @@ export default function Home() {
       <footer className="safe-b mx-auto flex w-full max-w-[1080px] flex-col gap-2 px-5 py-6 text-[13px] text-ink-3 sm:flex-row sm:justify-between sm:px-8">
         <span>Qur’an text from the Quran Foundation.</span>
         <Link href="/recover" className="hover:text-ink">Restore your circles on a new device</Link>
+        <ThemePicker label={false} className="sm:order-last" />
       </footer>
     </div>
   );
@@ -98,7 +100,7 @@ function StartArt() {
       <p className="mt-0.5 text-[12px] text-ink-3">By Eid</p>
       <div className="mt-3 flex items-center gap-2 rounded-full bg-paper-2 py-1.5 pr-1.5 pl-3">
         <span className="min-w-0 flex-1 truncate text-[12px] text-ink-2">ourkhatm · join/rahman</span>
-        <span className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white">Share</span>
+        <span className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-on-ink">Share</span>
       </div>
     </div>
   );

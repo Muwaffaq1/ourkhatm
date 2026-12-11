@@ -34,7 +34,30 @@
   --color-olive: #141414;
   --color-olive-tint: #efefec;
   --color-sand: #e6e5e1;
+  /* Danger as text and outlines; danger-solid is the fill that carries white text. */
   --color-danger: #c2362b;
+  --color-danger-solid: #c2362b;
+  --color-danger-hover: #a72d23;
+  /* Text and icons on an ink fill, and the ink fill's hover. */
+  --color-on-ink: #ffffff;
+  --color-ink-hover: #2a2a2a;
+  /* Juz tiles: done (solid), being read (tint), and your own. */
+  --color-tile: #1c1c1c;
+  --color-tile-deep: #5a5853;
+  --color-tile-tint: #eeede9;
+  --color-tile-line: #d8d6d0;
+  --color-tile-on: #ffffff;
+  --color-mine: #141414;
+  --color-mine-deep: #000000;
+  --color-mine-tint: #efefec;
+  --color-mine-line: #d4d3ce;
+  --color-mine-on: #ffffff;
+  /* People: five soft avatar tones (background, initials, accent). */
+  --color-person-1: #ece6f6; --color-person-1-on: #4f3f7a; --color-person-1-deep: #6b5aa0;
+  --color-person-2: #fbe3f0; --color-person-2-on: #87355f; --color-person-2-deep: #b24a80;
+  --color-person-3: #d6eee2; --color-person-3-on: #28654a; --color-person-3-deep: #358562;
+  --color-person-4: #fbe6db; --color-person-4-on: #8a4527; --color-person-4-deep: #b55d35;
+  --color-person-5: #dcebf8; --color-person-5-on: #2c5781; --color-person-5-deep: #3b72a8;
 
   --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -47,6 +70,81 @@
 
   --shadow-card: 0 0 0 1px rgb(20 20 20 / 0.06), 0 1px 2px rgb(20 20 20 / 0.04);
   --shadow-pop: 0 0 0 1px rgb(20 20 20 / 0.06), 0 12px 32px -12px rgb(20 20 20 / 0.22);
+}
+
+/* `dark:` utilities follow the app's theme (set on <html> before first paint), not only the system's. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Dark mode: the same roles, re-pointed. Built from the reader's Night page so the two match.
+ * Every text colour keeps 4.5:1 on the surfaces it sits on (ink-3 on paper-2 is 5.2:1).
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #0e0e0e;
+  --color-paper-2: #1c1c1c;
+  --color-card: #171717;
+  --color-ink: #ecebe7;
+  --color-ink-2: #b3b1ab;
+  --color-ink-3: #918e87;
+  --color-line: #262626;
+  --color-line-2: #343434;
+  --color-control-off: #6e6b66;
+  --color-clay: #ecebe7;
+  --color-clay-deep: #ffffff;
+  --color-clay-tint: #242423;
+  --color-clay-line: #3a3936;
+  --color-clay-on: #141414;
+  --color-olive: #ecebe7;
+  --color-olive-tint: #1f1f1e;
+  --color-sand: #2c2c2a;
+  --color-danger: #ef5f55;
+  --color-danger-solid: #c2362b;
+  --color-danger-hover: #d9443a;
+  --color-on-ink: #141414;
+  --color-ink-hover: #d6d5d1;
+  --color-tile: #e4e3df;
+  --color-tile-deep: #b8b6b0;
+  --color-tile-tint: #262625;
+  --color-tile-line: #3d3c39;
+  --color-tile-on: #141414;
+  --color-mine: #ecebe7;
+  --color-mine-deep: #ffffff;
+  --color-mine-tint: #232322;
+  --color-mine-line: #3d3c3a;
+  --color-mine-on: #141414;
+  --color-person-1: #2f2840; --color-person-1-on: #d8cdf2; --color-person-1-deep: #b3a3e6;
+  --color-person-2: #3d2433; --color-person-2-on: #f5c6df; --color-person-2-deep: #e58fbf;
+  --color-person-3: #1f3a2d; --color-person-3-on: #bfe6d2; --color-person-3-deep: #7fcfa6;
+  --color-person-4: #3f2a20; --color-person-4-on: #f6d0bd; --color-person-4-deep: #eba07a;
+  --color-person-5: #1e3044; --color-person-5-on: #c4ddf5; --color-person-5-deep: #8bbbea;
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+/*
+ * The dark band and dark bars are dark in both modes, and what sits on them (white buttons with ink
+ * labels, translucent white chips) was drawn for the light roles. Inside them, keep those.
+ */
+[data-theme="dark"] :is(.hero-band, .on-dark) {
+  color-scheme: light;
+  --color-paper: #f7f7f5;
+  --color-paper-2: #efefec;
+  --color-card: #ffffff;
+  --color-ink: #141414;
+  --color-ink-2: #52504d;
+  --color-ink-3: #6c6964;
+  --color-line: #ebeae6;
+  --color-line-2: #dcdad5;
+  --color-clay: #141414;
+  --color-clay-deep: #000000;
+  --color-clay-tint: #ecebe8;
+  --color-clay-on: #ffffff;
+  --color-sand: #e6e5e1;
+  --color-danger: #c2362b;
+  --color-on-ink: #ffffff;
+  --color-ink-hover: #2a2a2a;
+  --shadow-card: 0 0 0 1px rgb(20 20 20 / 0.06), 0 1px 2px rgb(20 20 20 / 0.04);
 }
 
 @layer base {

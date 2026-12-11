@@ -189,7 +189,7 @@ export function CreateForm() {
             <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-paper-2/70 px-4 py-3">
               <span className="text-[15px]">Include me in the split</span>
               <input type="checkbox" checked={includeMe} onChange={(e) => setIncludeMe(e.target.checked)} className="peer sr-only" />
-              <span aria-hidden className="relative h-6 w-10 rounded-full bg-control-off transition-colors peer-checked:bg-olive after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
+              <span aria-hidden className="relative h-6 w-10 rounded-full bg-control-off transition-colors peer-checked:bg-olive after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-card after:transition-transform peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
             </label>
             <fieldset className="mt-4 min-w-0">
               <legend className="px-1 text-[13px] font-medium text-ink-3">If someone hasn’t joined within</legend>

@@ -34,7 +34,7 @@ function GoneNotice() {
   }, [text, router]);
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
-      {text && shown && <p className="rounded-full bg-[#141414] px-4 py-2.5 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">{text}</p>}
+      {text && shown && <p className="on-dark rounded-full bg-[#141414] px-4 py-2.5 text-[14px] text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">{text}</p>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
             </p>
           </div>
           {complete
-            ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white"><CheckIcon className="size-3" />Khatm</span>
+            ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-on-ink"><CheckIcon className="size-3" />Khatm</span>
             : <span className="shrink-0 text-[15px] font-semibold tabular">{done}<span className="font-normal text-ink-3">/30</span></span>}
         </div>
 
@@ -146,7 +146,7 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
           {/* Your own part, the thing you most need to know before opening it. */}
           {complete ? null
             : myAllDone ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper-2 px-2.5 py-1 text-[12px] font-semibold text-ink-2"><CheckIcon className="size-3" />{myLabel} done</span>
-            : mine.length > 0 ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white tabular"><span className="size-1.5 rounded-full bg-white" />{myLabel}{mine.length > 1 ? ` · ${myDoneCount} done` : ' · reading'}</span>
+            : mine.length > 0 ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-on-ink tabular"><span className="size-1.5 rounded-full bg-white" />{myLabel}{mine.length > 1 ? ` · ${myDoneCount} done` : ' · reading'}</span>
             : <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">No {word} yet</span>}
         </div>
       </Link>

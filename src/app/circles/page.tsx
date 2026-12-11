@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BandHeader, buttonClass } from '@/components/ui';
 import { CirclesList, JoinByLink } from './circles-list';
 import { InstallApp } from '@/components/install-app';
+import { ThemePicker } from '@/components/theme-picker';
 
 export const metadata: Metadata = { title: 'Your circles' };
 
@@ -21,6 +22,7 @@ export default function CirclesPage() {
       <div className="relative -mt-14"><Suspense fallback={<div className="grid animate-pulse gap-3" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-40 rounded-[24px] bg-paper-2" />)}</div>}><CirclesList /></Suspense></div>
       <InstallApp className="mt-6" />
       <JoinByLink />
+      <ThemePicker className="mt-10 rounded-[22px] bg-card py-3 pr-3 pl-5 shadow-[var(--shadow-card)]" />
     </main>
   );
 }

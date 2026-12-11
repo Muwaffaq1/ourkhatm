@@ -72,7 +72,7 @@ export function InviteSheet({
 function ShareTarget({ label, href, onClick, children }: { label: string; href?: string; onClick?: () => void; children: React.ReactNode }) {
   const inner = (
     <>
-      <span className="grid size-14 place-items-center rounded-full bg-clay-tint text-clay-deep transition-[transform,background-color] duration-150 group-hover:bg-clay group-hover:text-white group-active:scale-[0.94]">{children}</span>
+      <span className="grid size-14 place-items-center rounded-full bg-clay-tint text-clay-deep transition-[transform,background-color] duration-150 group-hover:bg-clay group-hover:text-clay-on group-active:scale-[0.94]">{children}</span>
       <span className="text-[13px] text-ink-2">{label}</span>
     </>
   );

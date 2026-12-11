@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { MINE, TILE } from '@/lib/juz';
 
 type Piece = {
   x: number; y: number; vx: number; vy: number; r: number; vr: number;
@@ -33,7 +32,10 @@ export function Confetti({ fire = 1, count = 160, origin = 'top', behind = false
     };
     resize();
     const W = canvas.clientWidth, H = canvas.clientHeight;
-    const colors = [TILE.solid, TILE.solid, MINE.solid, '#fbe3f0', TILE.tintLine];
+    // Canvas needs real colours, not CSS variables. On a dark page the pieces are light.
+    const colors = document.documentElement.dataset.theme === 'dark'
+      ? ['#e4e3df', '#e4e3df', '#ffffff', '#e58fbf', '#8a8780']
+      : ['#1c1c1c', '#1c1c1c', '#141414', '#fbe3f0', '#d8d6d0'];
     const pieces: Piece[] = Array.from({ length: count }, (_, i) => {
       const fromCenter = origin === 'center';
       const angle = fromCenter ? Math.random() * Math.PI * 2 : Math.PI / 2 + (Math.random() - 0.5) * 1.2;

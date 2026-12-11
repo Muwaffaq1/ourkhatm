@@ -10,10 +10,12 @@ import { Sheet } from '@/components/sheet';
 import { JUZ_NAMES, partPlace, tileStyle } from '@/lib/juz';
 import { fixPageTurns, HIZB_PAGES, JUZ_START } from '@/lib/quran/pages';
 import { ruleAt, TajweedKey, TajweedText } from './tajweed';
+import { useTheme } from '@/lib/theme';
+import { ThemePicker } from '@/components/theme-picker';
 import type { TajweedPiece } from '@/lib/quran/tajweed';
 import { BookmarkButton, QuranIdSettings, Toast, useQuranId, useRemoteResume, useSyncLastRead } from './quran-id';
 
-type Word = { t: string; line: number; page: number; end: boolean };
+type Word = { t: string; line: number; page: number; end: boolean; tj?: TajweedPiece[] };
 type Verse = { key: string; chapter: number; number: number; arabic: string; translation: string; page?: number; words?: Word[]; tajweed?: TajweedPiece[] };
 type Chapter = { id: number; nameSimple: string; nameArabic: string; translatedName: string; bismillahPre: boolean };
 type Page = { verses: Verse[]; page: number; totalPages: number; totalVerses: number; chapters: Chapter[] };
@@ -30,15 +32,17 @@ const DEFAULT_PREFS = '{"size":1,"translation":true,"tajweedColours":true,"view"
 /**
  * Page colours for reading. Each re-points the app's colour tokens inside the reader, so every
  * surface, line and text colour follows; the dark header band and the silver stay as they are.
+ * Default changes nothing, so it follows the app: light in light mode, dark in dark mode.
  */
 const THEMES: Record<Theme, { label: string; vars: Record<string, string> }> = {
-  light: { label: 'Light', vars: {} },
+  light: { label: 'Default', vars: {} },
   sepia: {
     label: 'Sepia',
     vars: {
       '--color-paper': '#f4ecdd', '--color-paper-2': '#ebe0cb', '--color-card': '#faf4e8',
       '--color-ink': '#2b2318', '--color-ink-2': '#5e5141', '--color-ink-3': '#8d7f6a',
       '--color-line': '#e6dac3', '--color-line-2': '#d8c9ad',
+      '--color-on-ink': '#faf4e8', '--color-ink-hover': '#3d3326',
     },
   },
   night: {
@@ -47,6 +51,7 @@ const THEMES: Record<Theme, { label: string; vars: Record<string, string> }> = {
       '--color-paper': '#0e0e0e', '--color-paper-2': '#1f1f1f', '--color-card': '#171717',
       '--color-ink': '#ecebe7', '--color-ink-2': '#b3b1ab', '--color-ink-3': '#85837d',
       '--color-line': '#262626', '--color-line-2': '#343434',
+      '--color-on-ink': '#141414', '--color-ink-hover': '#d6d5d1',
       '--shadow-card': '0 0 0 1px rgb(255 255 255 / 0.06)', '--shadow-pop': '0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -12px rgb(0 0 0 / 0.6)',
     },
   },
@@ -79,8 +84,8 @@ function usePrefs() {
 }
 
 async function fetchPage(juz: number, page: number, hizb: number | null): Promise<Page> {
-  // v7: responses carry word lines, QPC Hafs text and tajweed pieces; the version skips copies cached before that.
-  const res = await fetch(`/api/quran/juz/${juz}?page=${page}${hizb ? `&hizb=${hizb}` : ''}&v=7`);
+  // v8: words also carry their tajweed pieces (for the page view); the version skips copies cached before that.
+  const res = await fetch(`/api/quran/juz/${juz}?page=${page}${hizb ? `&hizb=${hizb}` : ''}&v=8`);
   if (!res.ok) throw new Error(`Juz request failed (${res.status})`);
   return res.json();
 }
@@ -100,6 +105,9 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const chrome = useImmersive();
   const theme = THEMES[prefs.theme] ?? THEMES.light;
+  // Tajweed colours are tuned per page: Default reads as Night when the app is dark.
+  const appTheme = useTheme();
+  const page = prefs.theme === 'light' && appTheme === 'dark' ? 'night' : prefs.theme;
   const progress = useReadingProgress(range.start, range.end);
 
   // Overscroll and the area behind the page follow the page colour while reading.
@@ -253,7 +261,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
                 <article data-page={v.page} data-verse={v.key} className="border-b border-line py-6" aria-label={`Verse ${v.key}`}>
                   <p lang="ar" dir="rtl" className="quran text-right text-ink" style={{ fontSize: SIZES[prefs.size] }}
                     onClick={prefs.tajweedColours ? (e) => { const m = ruleAt(e.target); if (m) qid.notify(m); } : undefined}>
-                    {prefs.tajweedColours && v.tajweed ? <TajweedText pieces={v.tajweed} theme={prefs.theme} /> : v.arabic}<AyahMark n={v.number} />
+                    {prefs.tajweedColours && v.tajweed ? <TajweedText pieces={v.tajweed} theme={page} /> : v.arabic}<AyahMark n={v.number} />
                   </p>
                   <div className="mt-3 flex items-start gap-3">
                     <p className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink-2"><span className="mr-2 text-[13px] font-semibold text-ink-3 tabular">{v.key}</span>{prefs.translation && v.translation}</p>
@@ -263,7 +271,8 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
               </Fragment>
             );
           })
-          : <MushafPages verses={verses} chapters={chapters} bismillah={bismillah} size={SIZES[prefs.size]} />}
+          : <MushafPages verses={verses} chapters={chapters} bismillah={bismillah} size={SIZES[prefs.size]}
+            tajweed={prefs.tajweedColours ? page : null} onRule={(m) => qid.notify(m)} />}
 
         <div ref={sentinel} />
         {status === 'loading' && <div className="flex items-center justify-center gap-2 py-10 text-ink-3"><Spinner /> Loading verses</div>}
@@ -297,12 +306,13 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
       <Sheet open={settingsOpen} onOpenChange={setSettingsOpen} title="Reading settings">
         <div className="flex flex-col gap-5 pb-6">
           <QuranIdSettings me={qid.me} count={verses.filter((v) => qid.marks.has(v.key)).length} word={part.word} onSignOut={qid.signOut} />
+          <ThemePicker />
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Page colour</p>
             <div className="grid grid-cols-3 gap-2">
               {(Object.keys(THEMES) as Theme[]).map((t) => {
                 const v = { ...THEMES.light.vars, ...THEMES[t].vars };
-                const bg = v['--color-paper'] ?? '#f7f7f5', fg = v['--color-ink'] ?? '#141414';
+                const bg = v['--color-paper'] ?? 'var(--color-paper)', fg = v['--color-ink'] ?? 'var(--color-ink)';
                 return (
                   <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => setPrefs({ theme: t })}
                     className={cn('flex h-[72px] flex-col items-center justify-center gap-1 rounded-2xl transition-shadow', prefs.theme === t ? 'shadow-[0_0_0_2px_var(--color-ink)]' : 'shadow-[0_0_0_1px_var(--color-line-2)]')}
@@ -332,18 +342,18 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
               <span className="block text-[13px] text-ink-3">{prefs.view === 'page' ? 'Shown in verse by verse view' : 'Sahih International'}</span>
             </span>
             <input type="checkbox" className="peer sr-only" checked={prefs.translation} disabled={prefs.view === 'page'} onChange={(e) => setPrefs({ translation: e.target.checked })} />
-            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
+            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-card after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
           </label>
           <div className="flex flex-col gap-3">
-            <label className={cn('flex items-center justify-between gap-3', prefs.view === 'page' && 'opacity-45')}>
+            <label className="flex items-center justify-between gap-3">
               <span>
                 <span className="block text-[15px] font-medium">Tajweed colours</span>
-                <span className="block text-[13px] text-ink-3">{prefs.view === 'page' ? 'Shown in verse by verse view' : 'Colours each tajweed rule, for learning'}</span>
+                <span className="block text-[13px] text-ink-3">Colours each tajweed rule, for learning</span>
               </span>
-              <input type="checkbox" className="peer sr-only" checked={prefs.tajweedColours} disabled={prefs.view === 'page'} onChange={(e) => setPrefs({ tajweedColours: e.target.checked })} />
-              <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
+              <input type="checkbox" className="peer sr-only" checked={prefs.tajweedColours} onChange={(e) => setPrefs({ tajweedColours: e.target.checked })} />
+              <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-card after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
             </label>
-            {prefs.tajweedColours && prefs.view === 'verse' && <TajweedKey />}
+            {prefs.tajweedColours && <TajweedKey dark={appTheme === 'dark'} />}
           </div>
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Arabic size</p>
@@ -401,8 +411,11 @@ function SurahHeader({ ch, from, bismillah, framed = true }: { ch: Chapter; from
  * mushaf, so each line is laid out on its own and justified edge to edge. Empty lines
  * just before a surah's first verse hold its name and the Bismillah, as on the page.
  */
-function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; chapters: Map<number, Chapter>; bismillah?: string; size: number }) {
-  type Tok = { t: string; end: boolean; n: number; first: boolean; chapter: number; number: number };
+/** `tajweed` is the page theme to colour tajweed rules for, or null for plain text. */
+function MushafPages({ verses, chapters, bismillah, size, tajweed, onRule }: {
+  verses: Verse[]; chapters: Map<number, Chapter>; bismillah?: string; size: number; tajweed: string | null; onRule: (meaning: string) => void;
+}) {
+  type Tok = { t: string; tj?: TajweedPiece[]; end: boolean; n: number; first: boolean; chapter: number; number: number };
   const pages = new Map<number, Map<number, Tok[]>>();
   for (const v of verses) {
     (v.words ?? []).forEach((w, i) => {
@@ -410,7 +423,7 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
       pages.set(w.page, lines);
       const line = lines.get(w.line) ?? [];
       lines.set(w.line, line);
-      line.push({ t: w.t, end: w.end, n: v.number, first: i === 0, chapter: v.chapter, number: v.number });
+      line.push({ t: w.t, tj: w.tj, end: w.end, n: v.number, first: i === 0, chapter: v.chapter, number: v.number });
     });
   }
   const order = [...pages.keys()].sort((a, b) => a - b);
@@ -438,7 +451,7 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
             const short = toks.length <= 3;
             rows.push(
               <div key={l} dir="rtl" className={cn('flex items-baseline whitespace-nowrap data-[wrap]:block data-[wrap]:whitespace-normal data-[wrap]:text-justify', short ? 'justify-center gap-[0.3em]' : 'justify-between gap-x-[0.12em]')}>
-                {toks.map((t, i) => <Fragment key={i}>{i > 0 && ' '}{t.end ? <AyahMark n={t.n} /> : <span>{t.t}</span>}</Fragment>)}
+                {toks.map((t, i) => <Fragment key={i}>{i > 0 && ' '}{t.end ? <AyahMark n={t.n} /> : <span>{tajweed && t.tj ? <TajweedText pieces={t.tj} theme={tajweed} /> : t.t}</span>}</Fragment>)}
               </div>,
             );
             continue;
@@ -467,7 +480,7 @@ function MushafPages({ verses, chapters, bismillah, size }: { verses: Verse[]; c
           <section key={p} data-page={p} aria-label={`Page ${p}`} className="flex min-h-[100svh] snap-start flex-col py-1.5">
             <div className="flex flex-1 flex-col rounded-[22px] bg-card p-1.5 shadow-[var(--shadow-card)] sm:p-2">
               {/* Line size follows the page width, so a printed line always fits; the size setting caps it. */}
-              <div lang="ar" className="quran flex flex-1 flex-col rounded-[17px] px-2.5 pt-6 pb-4 text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] [container-type:inline-size] sm:px-6">
+              <div lang="ar" onClick={tajweed ? (e) => { const m = ruleAt(e.target); if (m) onRule(m); } : undefined} className="quran flex flex-1 flex-col rounded-[17px] px-2.5 pt-6 pb-4 text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] [container-type:inline-size] sm:px-6">
                 <FitLines size={size} spread={rows.length >= 13}>{rows}</FitLines>
                 <p className="mt-4 text-center font-sans text-[13px] text-ink-3 tabular" dir="ltr"><span className="quran text-[15px]">{toArabicDigits(p)}</span> · Page {p}</p>
               </div>

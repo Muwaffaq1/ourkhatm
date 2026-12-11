@@ -381,7 +381,7 @@ function MyJuzRow({ j, split, code, busy, compact, onComplete, onUndo }: { j: As
   if (j.status === 'completed') {
     return (
       <li className={cn('flex items-center gap-3 p-3 pr-2', compact ? 'py-2.5' : 'rounded-[22px] bg-card shadow-[var(--shadow-card)]')}>
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white"><CheckIcon /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-on-ink"><CheckIcon /></span>
         <div className="min-w-0 flex-1">
           <p className="font-medium">{label} · done</p>
           <p className="truncate text-[13px] text-ink-3">{split === 'hizb' ? `${partPlace(split, n)} · ${name}` : name}</p>
@@ -722,7 +722,7 @@ function Toasts({ toasts, dismiss, hold }: { toasts: Toast[]; dismiss: (id: numb
         {toasts.map((t) => (
           <motion.div key={t.id} layout initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
             role={t.tone === 'error' ? 'alert' : 'status'}
-            className={cn('on-dark pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-2xl py-3 pr-2 pl-4 text-[15px] shadow-[var(--shadow-pop)]', t.tone === 'error' ? 'bg-danger text-white' : 'bg-ink text-paper')}>
+            className={cn('on-dark pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-2xl py-3 pr-2 pl-4 text-[15px] shadow-[var(--shadow-pop)]', t.tone === 'error' ? 'bg-danger-solid text-white' : 'bg-ink text-paper')}>
             <span className="flex-1">{t.text}</span>
             {t.action && (
               <button type="button" className="rounded-xl px-3 py-1.5 text-sm font-semibold text-sand hover:bg-white/10" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>
@@ -811,7 +811,7 @@ function YourShare({ mine, split, current, onOpen }: { mine: Assignment[]; split
               <button type="button" onClick={() => onOpen(j.juz_number)}
                 aria-label={`${partLabel(split, j.juz_number)}, ${partName(split, j.juz_number)}, ${isDone ? 'done' : isCurrent ? 'reading now' : 'to read'}`}
                 className={cn('relative grid aspect-square w-full place-items-center rounded-[14px] font-display text-[16px] font-semibold tabular transition-[transform,background-color] duration-150 active:scale-[0.95]',
-                  isDone ? 'bg-ink text-white' : isCurrent ? 'bg-card text-ink shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2 text-ink hover:bg-sand')}>
+                  isDone ? 'bg-ink text-on-ink' : isCurrent ? 'bg-card text-ink shadow-[0_0_0_2px_var(--color-ink)]' : 'bg-paper-2 text-ink hover:bg-sand')}>
                 {j.juz_number}
                 {isDone && <GoldBadge className="absolute -top-1 -right-1" />}
               </button>

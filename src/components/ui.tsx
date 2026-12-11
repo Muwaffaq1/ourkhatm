@@ -13,8 +13,8 @@ const base =
   'disabled:opacity-50 disabled:pointer-events-none';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-[#2a2a2a]',
-  ink: 'bg-ink text-white hover:bg-[#2a2a2a]',
+  primary: 'bg-ink text-on-ink hover:bg-ink-hover',
+  ink: 'bg-ink text-on-ink hover:bg-ink-hover',
   secondary: 'bg-paper-2 text-ink hover:bg-sand',
   ghost: 'text-ink-2 hover:text-ink hover:bg-paper-2',
   danger: 'bg-card text-danger shadow-[0_0_0_1px_var(--color-line-2)] hover:shadow-[0_0_0_1px_var(--color-danger)]',
