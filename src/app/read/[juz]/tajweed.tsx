@@ -19,45 +19,53 @@ const COLOURS: Record<'day' | 'night', Record<Rule, string>> = {
   },
 };
 
-const LABELS: Record<Rule, [name: string, hint: string]> = {
-  silent: ['Not pronounced', 'Hamzat al-wasl, silent letters, lam shamsiyyah'],
-  madd2: ['Madd, 2 counts', 'Natural lengthening'],
-  madd246: ['Madd, 2, 4 or 6 counts', 'Permissible lengthening'],
-  madd45: ['Madd, 4 or 5 counts', 'Obligatory lengthening'],
-  madd6: ['Madd, 6 counts', 'Necessary lengthening'],
-  ghunnah: ['Ghunnah', 'Nasal sound, 2 counts'],
-  qalqalah: ['Qalqalah', 'Echoing bounce'],
-  ikhfa: ['Ikhfa', 'Hidden noon or meem'],
-  idgham: ['Idgham with ghunnah', 'Merged, with nasal sound'],
-  idghamNoGhunnah: ['Idgham without ghunnah', 'Merged, no nasal sound'],
-  iqlab: ['Iqlab', 'Noon turns to meem'],
+/** [short name for the key, what the rule means, shown when a coloured letter is tapped] */
+export const LABELS: Record<Rule, [short: string, meaning: string]> = {
+  silent: ['Silent', 'Not pronounced: hamzat al-wasl, a silent letter or lam shamsiyyah'],
+  madd2: ['Madd 2', 'Madd: stretch for 2 counts (natural)'],
+  madd246: ['Madd 2, 4, 6', 'Madd: stretch for 2, 4 or 6 counts (permissible)'],
+  madd45: ['Madd 4, 5', 'Madd: stretch for 4 or 5 counts (obligatory)'],
+  madd6: ['Madd 6', 'Madd: stretch for 6 counts (necessary)'],
+  ghunnah: ['Ghunnah', 'Ghunnah: a nasal sound held for 2 counts'],
+  qalqalah: ['Qalqalah', 'Qalqalah: a light echoing bounce on the letter'],
+  ikhfa: ['Ikhfa', 'Ikhfa: the noon or meem is hidden, with a nasal sound'],
+  idgham: ['Idgham', 'Idgham with ghunnah: merged into the next letter, with a nasal sound'],
+  idghamNoGhunnah: ['Idgham, no ghunnah', 'Idgham without ghunnah: merged into the next letter, no nasal sound'],
+  iqlab: ['Iqlab', 'Iqlab: the noon turns into a meem sound, with ghunnah'],
 };
 
 const palette = (theme: string) => COLOURS[theme === 'night' ? 'night' : 'day'];
 
 export function TajweedText({ pieces, theme }: { pieces: TajweedPiece[]; theme: string }) {
   const c = palette(theme);
-  return pieces.map(([text, rule], i) => (rule ? <span key={i} style={{ color: c[rule] }}>{text}</span> : text));
+  return pieces.map(([text, rule], i) => (rule ? <span key={i} data-rule={rule} className="cursor-pointer" style={{ color: c[rule] }}>{text}</span> : text));
 }
 
 /**
- * The colour key, shown in reading settings while tajweed colours are on. The settings sheet keeps
- * the app's light surface whatever the page colour, so the key uses the day colours; Night's
- * lighter shades are the same hues.
+ * A compact colour key for reading settings: one small chip per rule, so it stays a few lines
+ * tall. What each rule means shows when a coloured letter is tapped in the reader. The settings
+ * sheet keeps the app's light surface whatever the page colour, so the key uses the day colours.
  */
 export function TajweedKey() {
   const c = COLOURS.day;
   return (
-    <ul className="grid gap-2 rounded-2xl p-3 shadow-[0_0_0_1px_var(--color-line-2)]" aria-label="Tajweed colour key">
-      {RULES.map((r) => (
-        <li key={r} className="flex items-start gap-3">
-          <span aria-hidden className="mt-1 size-3.5 shrink-0 rounded-full" style={{ background: c[r] }} />
-          <span className="min-w-0">
-            <span className="block text-[14px] font-medium leading-snug" style={{ color: c[r] }}>{LABELS[r][0]}</span>
-            <span className="block text-[12px] leading-snug text-ink-3">{LABELS[r][1]}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1.5" aria-label="Tajweed colour key">
+        {RULES.map((r) => (
+          <li key={r} className="flex items-center gap-1.5 text-[13px] font-medium" style={{ color: c[r] }}>
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: c[r] }} />
+            {LABELS[r][0]}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[13px] leading-snug text-ink-3">Tap a coloured letter while reading to see what its rule means.</p>
+    </div>
   );
+}
+
+/** The rule of the coloured letter that was tapped, if any. */
+export function ruleAt(target: EventTarget | null): string | null {
+  const el = target instanceof Element ? target.closest<HTMLElement>('[data-rule]') : null;
+  const rule = el?.dataset.rule as Rule | undefined;
+  return rule && rule in LABELS ? LABELS[rule][1] : null;
 }

@@ -24,9 +24,15 @@ const CLASS_TO_RULE: Record<string, Rule> = {
 
 export function tajweedPieces(html: string | undefined | null): TajweedPiece[] | undefined {
   if (!html) return undefined;
-  // QF's Uthmani text writes a tatweel before the small alef (ـٰ) where its QPC text, which our
-  // KFGQPC font is drawn for, has none; the font shows it as a gap, so match the QPC spelling.
-  const src = html.replace(/<span class=["']?end["']?>.*?<\/span>/g, '').replace(/\u0640(?=(?:<[^>]*>)*\u0670)/g, '').trimEnd();
+  // Match the QPC spelling the KFGQPC font is drawn for. QF's Uthmani text writes a tatweel
+  // before the small alef (ـٰ) where the QPC text has none, and the font shows it as a gap.
+  // It also writes the small alef over a letter as U+0672 and the alef maksura before it as a
+  // dotless beh (U+066E); the QPC text has U+0670 and U+0649, which the font draws properly.
+  const src = html.replace(/<span class=["']?end["']?>.*?<\/span>/g, '')
+    .replace(/\u0640(?=(?:<[^>]*>)*\u0670)/g, '')
+    .replace(/\u0672/g, '\u0670')
+    .replace(/\u066E/g, '\u0649')
+    .trimEnd();
   const out: TajweedPiece[] = [];
   const push = (text: string, rule?: Rule) => {
     if (!text) return;

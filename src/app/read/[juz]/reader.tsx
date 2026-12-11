@@ -9,9 +9,9 @@ import { Button, Medal, Spinner, buttonClass, cn } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { JUZ_NAMES, partPlace, tileStyle } from '@/lib/juz';
 import { fixPageTurns, HIZB_PAGES, JUZ_START } from '@/lib/quran/pages';
-import { TajweedKey, TajweedText } from './tajweed';
+import { ruleAt, TajweedKey, TajweedText } from './tajweed';
 import type { TajweedPiece } from '@/lib/quran/tajweed';
-import { BookmarkButton, QuranIdSettings, SignInSheet, Toast, useQuranId, useRemoteResume, useSyncLastRead } from './quran-id';
+import { BookmarkButton, QuranIdSettings, Toast, useQuranId, useRemoteResume, useSyncLastRead } from './quran-id';
 
 type Word = { t: string; line: number; page: number; end: boolean };
 type Verse = { key: string; chapter: number; number: number; arabic: string; translation: string; page?: number; words?: Word[]; tajweed?: TajweedPiece[] };
@@ -22,9 +22,10 @@ const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣�
 const SIZES = [24, 28, 32, 38];
 
 type Theme = 'light' | 'sepia' | 'night';
-type Prefs = { size: number; translation: boolean; tajweed: boolean; view: 'verse' | 'page'; theme: Theme };
+// tajweedColours replaced an earlier tajweed flag that defaulted to off, so readers get colours on by default.
+type Prefs = { size: number; translation: boolean; tajweedColours: boolean; view: 'verse' | 'page'; theme: Theme };
 const PREFS_KEY = 'ourkhatm:reader';
-const DEFAULT_PREFS = '{"size":1,"translation":true,"tajweed":false,"view":"verse","theme":"light"}';
+const DEFAULT_PREFS = '{"size":1,"translation":true,"tajweedColours":true,"view":"verse","theme":"light"}';
 
 /**
  * Page colours for reading. Each re-points the app's colour tokens inside the reader, so every
@@ -78,8 +79,8 @@ function usePrefs() {
 }
 
 async function fetchPage(juz: number, page: number, hizb: number | null): Promise<Page> {
-  // v6: responses carry word lines, QPC Hafs text and tajweed pieces; the version skips copies cached before that.
-  const res = await fetch(`/api/quran/juz/${juz}?page=${page}${hizb ? `&hizb=${hizb}` : ''}&v=6`);
+  // v7: responses carry word lines, QPC Hafs text and tajweed pieces; the version skips copies cached before that.
+  const res = await fetch(`/api/quran/juz/${juz}?page=${page}${hizb ? `&hizb=${hizb}` : ''}&v=7`);
   if (!res.ok) throw new Error(`Juz request failed (${res.status})`);
   return res.json();
 }
@@ -250,15 +251,14 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
               <Fragment key={v.key}>
                 {startsChapter && ch && <SurahHeader ch={ch} from={v.number} bismillah={v.number === 1 && ch.bismillahPre ? bismillah : undefined} />}
                 <article data-page={v.page} data-verse={v.key} className="border-b border-line py-6" aria-label={`Verse ${v.key}`}>
-                  <p lang="ar" dir="rtl" className="quran text-right text-ink" style={{ fontSize: SIZES[prefs.size] }}>
-                    {prefs.tajweed && v.tajweed ? <TajweedText pieces={v.tajweed} theme={prefs.theme} /> : v.arabic}<AyahMark n={v.number} />
+                  <p lang="ar" dir="rtl" className="quran text-right text-ink" style={{ fontSize: SIZES[prefs.size] }}
+                    onClick={prefs.tajweedColours ? (e) => { const m = ruleAt(e.target); if (m) qid.notify(m); } : undefined}>
+                    {prefs.tajweedColours && v.tajweed ? <TajweedText pieces={v.tajweed} theme={prefs.theme} /> : v.arabic}<AyahMark n={v.number} />
                   </p>
-                  {(prefs.translation || qid.me.enabled) && (
-                    <div className="mt-3 flex items-start gap-3">
-                      <p className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink-2"><span className="mr-2 text-[13px] font-semibold text-ink-3 tabular">{v.key}</span>{prefs.translation && v.translation}</p>
-                      {qid.me.enabled && <BookmarkButton verseKey={v.key} on={qid.marks.has(v.key)} busy={qid.busy.has(v.key)} onToggle={() => qid.toggle(v.key)} />}
-                    </div>
-                  )}
+                  <div className="mt-3 flex items-start gap-3">
+                    <p className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink-2"><span className="mr-2 text-[13px] font-semibold text-ink-3 tabular">{v.key}</span>{prefs.translation && v.translation}</p>
+                    <BookmarkButton verseKey={v.key} on={qid.marks.has(v.key)} busy={qid.busy.has(v.key)} onToggle={() => qid.toggle(v.key)} />
+                  </div>
                 </article>
               </Fragment>
             );
@@ -296,7 +296,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
 
       <Sheet open={settingsOpen} onOpenChange={setSettingsOpen} title="Reading settings">
         <div className="flex flex-col gap-5 pb-6">
-          <QuranIdSettings me={qid.me} count={qid.marks.size} word={part.word} onSignOut={qid.signOut} />
+          <QuranIdSettings me={qid.me} count={verses.filter((v) => qid.marks.has(v.key)).length} word={part.word} onSignOut={qid.signOut} />
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Page colour</p>
             <div className="grid grid-cols-3 gap-2">
@@ -340,10 +340,10 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
                 <span className="block text-[15px] font-medium">Tajweed colours</span>
                 <span className="block text-[13px] text-ink-3">{prefs.view === 'page' ? 'Shown in verse by verse view' : 'Colours each tajweed rule, for learning'}</span>
               </span>
-              <input type="checkbox" className="peer sr-only" checked={prefs.tajweed} disabled={prefs.view === 'page'} onChange={(e) => setPrefs({ tajweed: e.target.checked })} />
+              <input type="checkbox" className="peer sr-only" checked={prefs.tajweedColours} disabled={prefs.view === 'page'} onChange={(e) => setPrefs({ tajweedColours: e.target.checked })} />
               <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-control-off transition-colors peer-checked:bg-ink after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
             </label>
-            {prefs.tajweed && prefs.view === 'verse' && <TajweedKey />}
+            {prefs.tajweedColours && prefs.view === 'verse' && <TajweedKey />}
           </div>
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Arabic size</p>
@@ -353,10 +353,10 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
               <button type="button" aria-label="Larger Arabic text" disabled={prefs.size === SIZES.length - 1} onClick={() => setPrefs({ size: prefs.size + 1 })} className={buttonClass('secondary', 'md', 'size-11 px-0 disabled:opacity-35')}>A+</button>
             </div>
           </div>
+          <button type="button" onClick={() => setSettingsOpen(false)} className={buttonClass('primary', 'lg', 'w-full')}>Done</button>
         </div>
       </Sheet>
 
-      <SignInSheet verseKey={qid.askFor} onClose={qid.closeAsk} />
       <Toast text={qid.toast} />
 
       <div onFocus={chrome.show} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper from-55% via-paper/90 via-75% to-transparent px-4 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && 'translate-y-[calc(100%+8px)]', !circle && 'bg-none', chrome.instant && 'transition-none')}>

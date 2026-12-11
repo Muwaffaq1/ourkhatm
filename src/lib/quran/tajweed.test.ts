@@ -13,6 +13,10 @@ describe('tajweedPieces', () => {
     expect(tajweedPieces('أُلَ<tajweed class=madda_obligatory>ـٰٓ</tajweed>ئِكَ')).toEqual([['أُ'], ['لَ\u0670\u0653', 'madd45'], ['ئِكَ']]);
     expect(tajweedPieces('غِشَـٰوَةٌ')).toEqual([['غِشَٰوَةٌ']]);
   });
+  it('uses the QPC small alef and alef maksura where the tajweed text has stand-ins', () => {
+    expect(tajweedPieces('صِّرَ<tajweed class=madda_normal>ٲ</tajweed>طَ')).toEqual([['صِّ'], ['رَٰ', 'madd2'], ['طَ']]);
+    expect(tajweedPieces('فَسَوَّ\u066E\u0670هُنَّ')).toEqual([['فَسَوَّ\u0649\u0670هُنَّ']]);
+  });
   it('returns undefined for missing text', () => {
     expect(tajweedPieces(undefined)).toBeUndefined();
     expect(tajweedPieces('')).toBeUndefined();

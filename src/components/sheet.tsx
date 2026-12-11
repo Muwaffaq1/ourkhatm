@@ -30,8 +30,8 @@ export function Sheet({
             if (el?.isConnected) { e.preventDefault(); el.focus({ preventScroll: true }); }
           }}
           className={cn(
-            'sheet fixed inset-x-1 bottom-1 z-50 mx-auto max-w-[480px] rounded-[28px] bg-card px-6 pt-3 safe-b shadow-[var(--shadow-pop)] outline-none',
-            'sm:bottom-auto sm:top-1/2 sm:rounded-[28px] sm:pb-6',
+            'sheet fixed inset-x-1 bottom-1 z-50 mx-auto max-h-[calc(100dvh-2.5rem)] max-w-[480px] overflow-y-auto overscroll-contain rounded-[28px] bg-card px-6 pt-3 safe-b shadow-[var(--shadow-pop)] outline-none',
+            'sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-3rem)] sm:rounded-[28px] sm:pb-6',
             className,
           )}
         >
