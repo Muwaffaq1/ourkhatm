@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { track } from '@/lib/analytics';
 import { motion, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
@@ -98,6 +99,7 @@ export function CreateForm() {
         // Only sent for hizb, so a database without the hizb migration still creates juz circles.
         ...(splitBy === 'hizb' ? { p_split_by: 'hizb' } : {}),
       });
+      track('circle_created', { split_by: splitBy, people: people.length, includes_organiser: includeMe, has_target: v.target !== 'none' && !!v.target });
       router.push(`/circle/${rows[0].invite_code}?welcome=new`);
     } catch (err) {
       setServerError(errorMessage(err));

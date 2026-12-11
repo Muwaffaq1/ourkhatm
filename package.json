@@ -27,6 +27,7 @@
     "clsx": "^2.1.1",
     "motion": "^15.0.2",
     "next": "16.5.1",
+    "posthog-js": "^1.458.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.93.0",

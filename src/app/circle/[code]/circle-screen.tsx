@@ -1,5 +1,6 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
+import { track } from '@/lib/analytics';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -127,12 +128,14 @@ function Dashboard({
     setSelected(null);
     buzz(12);
     await rpc('claim_juz', { p_circle: circle.id, p_juz: n });
+    track('part_claimed', { split_by: split, part: n });
     toast({ text: `${label(n)} is yours. Bismillah.`, action: { label: 'Read now', run: () => router.push(readHref(split, n, code)) } });
   });
 
   const uncomplete = (n: number) => run(async () => {
     patchJuz(n, { status: 'in_progress', completed_at: null });
     await rpc('uncomplete_juz', { p_circle: circle.id, p_juz: n });
+    track('part_uncompleted', { split_by: split, part: n });
     toast({ text: `${label(n)} is back to reading.` });
   });
 
@@ -141,6 +144,8 @@ function Dashboard({
     setSelected(null);
     buzz([10, 40, 18]);
     const finished = await rpc<boolean>('complete_juz', { p_circle: circle.id, p_juz: n });
+    track('part_completed', { split_by: split, part: n, finished_khatm: !!finished });
+    if (finished) track('khatm_completed', { split_by: split });
     if (finished) { prevStatus.current = 'completed'; setCelebrate(true); return; }
     const reached = milestones(split).find((m) => m.at < total && m.at === completed + 1);
     toast({ text: reached ? `${reached.cheer} ${label(n)} completed.` : `${label(n)} completed. Alhamdulillah.`, action: { label: 'Undo', run: () => uncomplete(n) } });
@@ -150,6 +155,7 @@ function Dashboard({
     patchJuz(n, { status: 'available', participant_id: null, claimed_at: null });
     setSelected(null);
     await rpc('release_juz', { p_circle: circle.id, p_juz: n });
+    track('part_released', { split_by: split, part: n });
     toast({ text: `${label(n)} is open again.` });
   });
 
@@ -158,6 +164,7 @@ function Dashboard({
     setSelected(null);
     buzz(12);
     await rpc('assign_juz', { p_circle: circle.id, p_juz: n, p_member: member.id });
+    track('part_assigned', { split_by: split, part: n });
     toast({ text: member.id === me?.id ? `${label(n)} is yours.` : `${label(n)} is now ${shortName(member.display_name)}’s.` });
   });
 
@@ -320,6 +327,7 @@ function Dashboard({
 
       <NudgeSheet split={split} target={nudge} onClose={closeNudge} onSend={(member, message) => run(async () => {
         await rpc('send_nudge', { p_circle: circle.id, p_recipient: member.id, p_message: message });
+        track('nudge_sent', {});
         closeNudge();
         toast({ text: `Reminder sent to ${member.display_name}.` });
       })} busy={busy} />

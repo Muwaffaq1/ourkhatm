@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, use, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { track } from '@/lib/analytics';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -126,6 +127,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const switchView = (v: Prefs['view']) => {
     const at = progress.page || range.start;
     setPrefs({ view: v });
+    track('reading_view_changed', { view: v });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       landOn(document.querySelector(`[data-page="${at}"]`) ? at : Number(document.querySelector<HTMLElement>('[data-page]')?.dataset.page ?? 0), 0);
       if (v === 'page') chrome.hide();
@@ -141,6 +143,11 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   }, [prefs.view]);
 
   const resume = useResume(range.key, range.start, range.end, progress.page);
+  // Once per reading opened (not on every re-render).
+  useEffect(() => {
+    if (part) track('reading_opened', { split_by: part.word, part: part.hizb ?? part.juz, from_circle: !!circle });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, hizb]);
   // The route's metadata only knows the juz; a hizb reading names itself in the tab.
   useEffect(() => { if (hizb) document.title = `Read hizb ${hizb} · ourkhatm`; }, [hizb]);
   const { target: resumeTarget, arrived } = resume;

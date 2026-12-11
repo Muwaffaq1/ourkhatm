@@ -1,5 +1,6 @@
 'use client';
 import { use, useEffect, useState } from 'react';
+import { track } from '@/lib/analytics';
 import { BandNote, titleSize } from '@/components/note';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -41,6 +42,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
     try {
       await ensureSession();
       await rpc('join_circle', { p_invite_code: code, p_display_name: n, p_place: place?.member_id ?? null });
+      track('circle_joined', { took_reserved_place: !!place });
       router.push(`/circle/${code}?joined=1`);
     } catch (err) {
       setError(errorMessage(err));

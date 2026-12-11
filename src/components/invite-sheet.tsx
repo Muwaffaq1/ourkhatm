@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { track } from '@/lib/analytics';
 import { TextMorph } from 'torph/react';
 import { Sheet } from './sheet';
 
@@ -18,6 +19,7 @@ export function InviteSheet({
     : `Join our khatm circle “${circleName}” and pick a ${word} to read: ${url}`;
 
   const copy = async () => {
+    track('invite_shared', { method: 'copy' });
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -26,6 +28,7 @@ export function InviteSheet({
   };
 
   const more = async () => {
+    track('invite_shared', { method: 'share' });
     if (!navigator.share) {
       await navigator.clipboard.writeText(message).catch(() => {});
       setCopied(true);
@@ -52,7 +55,7 @@ export function InviteSheet({
         <span className="shrink-0 text-[13px] font-medium text-clay" aria-live="polite"><TextMorph>{copied ? 'Copied' : 'Copy'}</TextMorph></span>
       </button>
       <div className="mt-5 grid grid-cols-3 gap-2 pb-3">
-        <ShareTarget label="WhatsApp" href={`https://wa.me/?text=${encodeURIComponent(message)}`}>
+        <ShareTarget label="WhatsApp" onClick={() => track('invite_shared', { method: 'whatsapp' })} href={`https://wa.me/?text=${encodeURIComponent(message)}`}>
           <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-current"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.6-.3z" /></svg>
         </ShareTarget>
         <ShareTarget label={copied ? 'Copied' : 'Copy link'} onClick={copy}>
@@ -75,6 +78,6 @@ function ShareTarget({ label, href, onClick, children }: { label: string; href?:
   );
   const cls = 'group flex flex-col items-center gap-2 rounded-2xl py-1 outline-offset-4';
   return href
-    ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+    ? <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} className={cls}>{inner}</a>
     : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
