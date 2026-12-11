@@ -188,7 +188,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   }, [status, next, loadPage]);
 
   const chapters = new Map(pages.flatMap((p) => p.chapters).map((ch) => [ch.id, ch]));
-  const verses = pages.flatMap((p) => p.verses);
+  const verses = fixPageTurns(pages.flatMap((p) => p.verses));
   const total = pages[0]?.totalVerses;
 
   if (!part) {
@@ -369,6 +369,31 @@ function SurahHeader({ ch, from, bismillah, framed = true }: { ch: Chapter; from
       {bismillah && <p lang="ar" className="quran mt-3 text-[24px] text-ink">{bismillah}</p>}
     </div>
   );
+}
+
+/**
+ * The Quran Foundation's word data gets the page wrong at some page turns, though never
+ * the line: the end of a page can come back tagged with the next page (87:11–15 sit on
+ * lines 14–15 of page 591 but say 592), and the start of a page with the one before (5:77
+ * opens page 121 but says 120). Left alone, those lines land on the wrong page, over that
+ * page's own lines. So pages are counted from the lines instead: the reading starts on its
+ * first word's page, and a new page begins whenever the line number goes back up the page.
+ * Checked against all 6,236 verses: every one of the 604 pages comes out whole and in order.
+ */
+function fixPageTurns(verses: Verse[]): Verse[] {
+  let prev: { page: number; line: number } | null = null;
+  return verses.map((v) => {
+    if (!v.words?.length) return v;
+    let changed = false;
+    const words = v.words.map((w) => {
+      const page: number = prev ? (w.line < prev.line ? prev.page + 1 : prev.page) : w.page;
+      prev = { page, line: w.line };
+      if (page === w.page) return w;
+      changed = true;
+      return { ...w, page };
+    });
+    return changed ? { ...v, words, page: words[0].page } : v;
+  });
 }
 
 /**
