@@ -8,6 +8,7 @@ import { Button, Medal, Spinner, buttonClass, cn } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { JUZ_NAMES, partPlace, tileStyle } from '@/lib/juz';
 import { fixPageTurns, HIZB_PAGES, JUZ_START } from '@/lib/quran/pages';
+import { BookmarkButton, QuranIdSettings, SignInSheet, Toast, useQuranId, useRemoteResume, useSyncLastRead } from './quran-id';
 
 type Word = { t: string; line: number; page: number; end: boolean };
 type Verse = { key: string; chapter: number; number: number; arabic: string; translation: string; page?: number; words?: Word[] };
@@ -176,6 +177,16 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
   const verses = fixPageTurns(pages.flatMap((p) => p.verses));
   const total = pages[0]?.totalVerses;
 
+  // Quran ID: bookmarks on each ayah, and the reading place kept in the reader's account.
+  const qid = useQuranId(verses);
+  const signedIn = qid.me.enabled && qid.me.signedIn;
+  const currentKey = useCurrentVerse(view, verses, progress.page);
+  useSyncLastRead(signedIn, currentKey);
+  const goTo = resume.goTo;
+  const startPage = range.start, atStart = progress.page <= range.start;
+  const remoteGo = useCallback((p: number) => { if (atStart) goTo(p); }, [atStart, goTo]);
+  useRemoteResume(signedIn && pages.length > 0, startPage, range.end, remoteGo);
+
   if (!part) {
     return <div className="p-8"><h1 className="font-display text-2xl">That part of the Qur’an doesn’t exist.</h1><Link href="/" className="mt-4 inline-block underline">Go home</Link></div>;
   }
@@ -229,11 +240,16 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
             return (
               <Fragment key={v.key}>
                 {startsChapter && ch && <SurahHeader ch={ch} from={v.number} bismillah={v.number === 1 && ch.bismillahPre ? bismillah : undefined} />}
-                <article data-page={v.page} className="border-b border-line py-6" aria-label={`Verse ${v.key}`}>
+                <article data-page={v.page} data-verse={v.key} className="border-b border-line py-6" aria-label={`Verse ${v.key}`}>
                   <p lang="ar" dir="rtl" className="quran text-right text-ink" style={{ fontSize: SIZES[prefs.size] }}>
                     {v.arabic}<AyahMark n={v.number} />
                   </p>
-                  {prefs.translation && <p className="mt-3 text-[16px] leading-relaxed text-ink-2"><span className="mr-2 text-[13px] font-semibold text-ink-3 tabular">{v.key}</span>{v.translation}</p>}
+                  {(prefs.translation || qid.me.enabled) && (
+                    <div className="mt-3 flex items-start gap-3">
+                      <p className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink-2"><span className="mr-2 text-[13px] font-semibold text-ink-3 tabular">{v.key}</span>{prefs.translation && v.translation}</p>
+                      {qid.me.enabled && <BookmarkButton verseKey={v.key} on={qid.marks.has(v.key)} busy={qid.busy.has(v.key)} onToggle={() => qid.toggle(v.key)} />}
+                    </div>
+                  )}
                 </article>
               </Fragment>
             );
@@ -271,6 +287,7 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
 
       <Sheet open={settingsOpen} onOpenChange={setSettingsOpen} title="Reading settings">
         <div className="flex flex-col gap-5 pb-6">
+          <QuranIdSettings me={qid.me} count={qid.marks.size} word={part.word} onSignOut={qid.signOut} />
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-3">Page colour</p>
             <div className="grid grid-cols-3 gap-2">
@@ -318,6 +335,9 @@ export function Reader({ params }: { params: Promise<{ juz: string }> }) {
           </div>
         </div>
       </Sheet>
+
+      <SignInSheet verseKey={qid.askFor} onClose={qid.closeAsk} />
+      <Toast text={qid.toast} />
 
       <div onFocus={chrome.show} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper from-55% via-paper/90 via-75% to-transparent px-4 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', !chrome.shown && 'translate-y-[calc(100%+8px)]', !circle && 'bg-none', chrome.instant && 'transition-none')}>
         {progress.page > 0 && (
@@ -602,6 +622,34 @@ function useReadingProgress(start: number, end: number) {
 }
 
 /**
+ * The ayah you're reading: in verse view the last one whose top has passed a third of the way
+ * down the screen; in page view the first ayah on the page you're on.
+ */
+function useCurrentVerse(view: Prefs['view'], verses: Verse[], page: number) {
+  const [key, setKey] = useState<string | null>(null);
+  const onPage = verses.find((v) => v.page === page)?.key ?? null;
+  useEffect(() => {
+    if (view === 'page') return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const mark = window.innerHeight * 0.35;
+      let at: string | null = null;
+      for (const el of document.querySelectorAll<HTMLElement>('[data-verse]')) {
+        if (el.getBoundingClientRect().top > mark) break;
+        at = el.dataset.verse ?? at;
+      }
+      setKey(at);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    measure();
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, [view, verses.length]);
+  return view === 'page' ? onPage : key;
+}
+
+/**
  * Remembers the page you were on in each juz (on this device) and brings you back to it.
  * Returns the page to scroll to on arrival, and a short notice once you're there.
  */
@@ -631,7 +679,9 @@ function useResume(key: string, start: number, end: number, page: number) {
 
   const arrived = useCallback(() => { if (target) setNotice(target); setTarget(null); }, [target]);
   const dismiss = useCallback(() => setNotice(null), []);
-  return { target, notice, arrived, dismiss };
+  /** Go to a page found later, such as the place saved in the reader's Quran ID. */
+  const goTo = useCallback((p: number) => { if (p > start && p <= end) setTarget(p); }, [start, end]);
+  return { target, notice, arrived, dismiss, goTo };
 }
 
 /**

@@ -118,12 +118,13 @@ const stripEnd = (t: string) => t.replace(/\s*[\u0660-\u0669]+\s*$/, '');
 
 export type VerseWithTransliteration = Verse & { transliteration: string };
 
+
 type RawWord = { char_type_name: string; transliteration?: { text: string | null } };
 
 /** One verse by key ("3:8"), with word-by-word transliteration joined into a line. */
 export async function verseByKey(key: string, translation = DEFAULT_TRANSLATION): Promise<VerseWithTransliteration> {
   const data = await qf<{ verse: RawVerse & { words?: RawWord[] } }>(
-    `/verses/by_key/${key}?fields=text_qpc_hafs&translations=${translation}&words=true&word_fields=text_qpc_hafs`,
+    `/verses/by_key/${key}?fields=text_qpc_hafs,page_number&translations=${translation}&words=true&word_fields=text_qpc_hafs`,
   );
   const v = data.verse;
   return {
@@ -132,6 +133,7 @@ export async function verseByKey(key: string, translation = DEFAULT_TRANSLATION)
     number: v.verse_number,
     arabic: stripEnd(v.text_qpc_hafs),
     translation: plain(v.translations?.[0]?.text ?? ''),
+    page: v.page_number,
     transliteration: (v.words ?? []).filter((w) => w.char_type_name === 'word').map((w) => w.transliteration?.text ?? '').join(' ').trim(),
   };
 }
