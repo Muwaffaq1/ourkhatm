@@ -8,7 +8,7 @@ import { TextMorph } from 'torph/react';
 import { Celebration } from '@/components/celebration';
 import { BandNote, titleSize } from '@/components/note';
 import { CircleMenu } from '@/components/circle-menu';
-import { InviteSheet } from '@/components/invite-sheet';
+import { InviteSheet, useCopyCode } from '@/components/invite-sheet';
 import { InstallApp } from '@/components/install-app';
 import { JoinWelcome } from '@/components/join-welcome';
 import { BookIcon, CheckIcon, GridLegend, JuzGrid } from '@/components/juz-grid';
@@ -17,7 +17,7 @@ import { BandArt, Lantern } from '@/components/band-art';
 import { Avatar, BandHeader, Button, Chip, GOLD, GoldBadge, Medal, ShareOutIcon, Spinner, StarNumber, Wordmark, boxInputClass, buttonClass, cn } from '@/components/ui';
 import { JUZ, MINE, partLabel, partName, partPlace, personHue, readHref, TILE, unitOf, type SplitBy } from '@/lib/juz';
 import { deadlineText, plural, shortName, targetText, timeAgo } from '@/lib/format';
-import { errorMessage, rpc, useCircle, type Activity, type Assignment, type CircleState, type Member } from '@/lib/khatm/client';
+import { errorMessage, rpc, showJoinCode, useCircle, type Activity, type Assignment, type CircleState, type Member } from '@/lib/khatm/client';
 
 type Ready = Extract<CircleState, { phase: 'ready' }>;
 type Toast = { id: number; text: string; action?: { label: string; run: () => void }; tone?: 'error' };
@@ -219,6 +219,7 @@ function Dashboard({
           </div>
           <span className="text-[14px] text-white/70">{plural(joined.length, 'reader')}{invited.length > 0 && <> · {invited.length} invited</>}</span>
         </div>
+        {circle.join_code && circle.status === 'active' && <BandCode code={circle.join_code} />}
       </section>
 
       {/* Wide screens: what you do on the left (progress, your juz, the grid), the people on the right. */}
@@ -323,7 +324,7 @@ function Dashboard({
         onRelease={release}
       />
 
-      <InviteSheet word={unit.word} open={inviteOpen} onOpenChange={setInviteOpen} code={code} circleName={circle.name} fresh={fresh || (isOrganiser && members.length === 1)} invited={invited.map((m) => m.display_name)} />
+      <InviteSheet word={unit.word} open={inviteOpen} onOpenChange={setInviteOpen} code={code} joinCode={circle.join_code} circleName={circle.name} fresh={fresh || (isOrganiser && members.length === 1)} invited={invited.map((m) => m.display_name)} />
 
       <NudgeSheet split={split} target={nudge} onClose={closeNudge} onSend={(member, message) => run(async () => {
         await rpc('send_nudge', { p_circle: circle.id, p_recipient: member.id, p_message: message });
@@ -879,5 +880,17 @@ function Milestones({ completed, split }: { completed: number; split: SplitBy })
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The circle's short code, always in sight, so anyone can read it out. Tap to copy. */
+function BandCode({ code }: { code: string }) {
+  const { state, copy } = useCopyCode(code);
+  return (
+    <button type="button" onClick={copy} aria-label={`Copy circle code ${showJoinCode(code)}`}
+      className="mx-auto mt-4 flex min-h-11 items-center gap-2.5 rounded-full bg-white/10 px-4 text-[14px] text-white/70 transition-colors duration-150 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+      <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'blocked' ? 'Couldn’t copy' : 'Circle code'}</span>
+      <span className="font-mono text-[15px] font-semibold tracking-[0.08em] text-white">{showJoinCode(code)}</span>
+    </button>
   );
 }

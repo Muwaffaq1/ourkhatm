@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BandArt } from '@/components/band-art';
 import { Avatar, Button, Chip, Field, Medal, Spinner, Wordmark, buttonClass, cn, inputClass } from '@/components/ui';
-import { ensureSession, errorMessage, getOpenPlaces, getPreview, rpc, type OpenPlace, type Preview } from '@/lib/khatm/client';
+import { ensureSession, errorMessage, getOpenPlaces, getPreview, inviteForJoinCode, isJoinCode, rpc, type OpenPlace, type Preview } from '@/lib/khatm/client';
 import { TILE, unitOf } from '@/lib/juz';
 import { plural, shortName, targetText } from '@/lib/format';
 
@@ -24,7 +24,10 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
 
   useEffect(() => {
     Promise.all([getPreview(code), getOpenPlaces(code).catch(() => [])])
-      .then(([p, open]) => {
+      .then(async ([p, open]) => {
+        // Someone put the short circle code in the address: send them to the real link.
+        const invite = !p && isJoinCode(code) ? await inviteForJoinCode(code).catch(() => null) : null;
+        if (invite) return router.replace(`/join/${invite}`);
         if (p?.is_member) router.replace(`/circle/${code}`);
         else { setPlaces([...open].sort((a, b) => (a.juz[0] ?? 99) - (b.juz[0] ?? 99))); setPreview(p); }
       })
@@ -55,8 +58,9 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   if (preview === null) {
     return (
       <Shell>
-        <Message title="This link doesn’t open a circle" body="Links have to match exactly, capitals included, so one that’s typed by hand can miss by a letter. Ask for the link to be sent as a message, then tap it." />
-        <Link href="/create" className={buttonClass('secondary', 'md', 'mt-6 self-start')}>Start your own circle</Link>
+        <Message title="This link doesn’t open a circle" body="Links have to match exactly, capitals included, so one that’s typed by hand can miss by a letter. Ask for the link to be sent as a message, or use the circle code instead." />
+        <Link href="/circles#join" className={buttonClass('primary', 'md', 'mt-6 self-start')}>Enter a circle code</Link>
+        <Link href="/create" className={buttonClass('secondary', 'md', 'mt-2 self-start')}>Start your own circle</Link>
       </Shell>
     );
   }
@@ -132,6 +136,11 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
       </section>
       {preview.status !== 'completed' && places.length === 0 && (
         <p className="mt-4 text-center text-[13px] text-ink-3">{preview.available > 0 ? `${plural(preview.available, unit.word, unit.word)} still open to claim` : `Every ${unit.word} is claimed. You can still join and follow along.`}</p>
+      )}
+      {preview.status !== 'completed' && (
+        <p className="mx-auto mt-5 max-w-[440px] px-5 text-center text-[14px] leading-relaxed text-ink-2">
+          Already in this circle on another phone? <Link href="/recover#restore" className="font-medium text-ink underline underline-offset-4">Carry on here</Link>
+        </p>
       )}
     </main>
   );

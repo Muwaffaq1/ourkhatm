@@ -7,6 +7,8 @@ export type Circle = {
   target_date: string | null; target_label: 'night_27' | 'eid' | 'custom' | null;
   status: 'active' | 'completed' | 'archived'; created_at: string; completed_at: string | null;
   join_deadline: string | null; split_by: 'juz' | 'hizb';
+  /** The short code to read out. Older databases without the join code migration leave this out. */
+  join_code?: string;
 };
 export type Member = {
   id: string; circle_id: string; user_id: string | null; display_name: string;
@@ -90,6 +92,15 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 export async function getPreview(code: string): Promise<Preview | null> {
   const rows = await rpc<Preview[]>('circle_preview', { p_invite_code: code });
   return rows?.[0] ?? null;
+}
+
+/** A circle code is 8 letters and numbers, shown as ABCD-EFGH. Spaces, dashes and capitals don't matter. */
+export const showJoinCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
+export const isJoinCode = (text: string) => /^[a-z0-9]{4}[\s\u2010-\u2015-]*[a-z0-9]{4}$/i.test(text.trim());
+
+/** The invite link code behind a typed circle code, or null if no circle has it. */
+export function inviteForJoinCode(code: string) {
+  return rpc<string | null>('invite_for_join_code', { p_code: code });
 }
 
 /** A place the organiser set up for someone who hasn't joined yet. */

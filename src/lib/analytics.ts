@@ -7,7 +7,7 @@ import posthog from 'posthog-js';
  */
 type Events = {
   circle_created: { split_by: 'juz' | 'hizb'; people: number; includes_organiser: boolean; has_target: boolean };
-  invite_shared: { method: 'whatsapp' | 'copy' | 'share' };
+  invite_shared: { method: 'whatsapp' | 'copy' | 'share' | 'code' };
   circle_joined: { took_reserved_place: boolean };
   part_claimed: { split_by: 'juz' | 'hizb'; part: number };
   part_completed: { split_by: 'juz' | 'hizb'; part: number; finished_khatm: boolean };

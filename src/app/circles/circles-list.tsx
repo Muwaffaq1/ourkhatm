@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { Avatar, Button, Field, buttonClass, cn, inputClass } from '@/components/ui';
+import { Avatar, Button, Field, Spinner, buttonClass, cn, inputClass } from '@/components/ui';
 import { CheckIcon } from '@/components/juz-grid';
+import { errorMessage, inviteForJoinCode, isJoinCode } from '@/lib/khatm/client';
 import { plural, targetText } from '@/lib/format';
 import { personHue } from '@/lib/juz';
 
@@ -70,7 +71,7 @@ function CirclesListInner() {
     return (
       <div className="rounded-[26px] bg-card p-6 shadow-[var(--shadow-pop)]">
         <p className="font-display text-xl font-semibold">No circles on this device yet</p>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">Start one, open an invite link someone sent you, or restore your circles with a recovery code.</p>
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">Start one, enter a circle code or invite link below, or restore your circles with a recovery code.</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href="/create" className={buttonClass('primary')}>Start a khatm</Link>
           <Link href="/recover" className={buttonClass('secondary')}>Use a recovery code</Link>
@@ -80,9 +81,14 @@ function CirclesListInner() {
   }
 
   return (
-    <ul className="grid gap-3">
-      {rows.filter((r) => r.circles).map((r) => <CircleCard key={r.circle_id} row={r} today={today} />)}
-    </ul>
+    <>
+      <ul className="grid gap-3">
+        {rows.filter((r) => r.circles).map((r) => <CircleCard key={r.circle_id} row={r} today={today} />)}
+      </ul>
+      <p className="mt-5 px-1 text-center text-[14px] leading-relaxed text-ink-2">
+        Using another phone? <Link href="/recover" className="font-medium text-ink underline underline-offset-4">Save a recovery code</Link>
+      </p>
+    </>
   );
 }
 
@@ -154,26 +160,36 @@ function CircleCard({ row, today }: { row: Row; today: number }) {
   );
 }
 
-/** Accepts a full invite link or just the code. */
+/** Accepts a circle code, a full invite link, or just the link's code. */
 export function JoinByLink() {
   const router = useRouter();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
-  const go = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const go = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isJoinCode(value)) {
+      setBusy(true);
+      try {
+        const invite = await inviteForJoinCode(value);
+        if (invite) return router.push(`/join/${invite}`);
+        setError('No circle has that code. Check it with whoever shared it.');
+      } catch (err) { setError(errorMessage(err)); }
+      return setBusy(false);
+    }
     const code = value.trim().match(/(?:\/join\/|\/circle\/)?([A-Za-z0-9_-]{8,})\/?$/)?.[1];
-    if (!code) return setError('Paste the invite link you were sent.');
+    if (!code) return setError('Enter the 8-character circle code, or paste the invite link.');
     router.push(`/join/${code}`);
   };
   return (
     <section id="join" aria-labelledby="join-title" className="mt-12 scroll-mt-6">
       <h2 id="join-title" className="font-display text-2xl font-semibold">Join a circle</h2>
       <form onSubmit={go} noValidate className="mt-4 flex flex-col gap-3">
-        <Field id="invite" label="Invite link" hint="Paste the link someone shared with you." error={error}>
-          <input id="invite" value={value} onChange={(e) => { setValue(e.target.value); setError(undefined); }} inputMode="url" autoComplete="off" placeholder="ourkhatm…/join/…"
+        <Field id="invite" label="Circle code or invite link" hint="Type the code someone gave you, or paste their link." error={error}>
+          <input id="invite" value={value} onChange={(e) => { setValue(e.target.value); setError(undefined); }} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="BCDF-2345"
             className={inputClass} aria-invalid={!!error} aria-describedby={error ? 'invite-error' : 'invite-hint'} />
         </Field>
-        <Button type="submit" variant="secondary">Open invite</Button>
+        <Button type="submit" variant="secondary" disabled={busy}>{busy ? <><Spinner /> Finding it</> : 'Open circle'}</Button>
       </form>
     </section>
   );

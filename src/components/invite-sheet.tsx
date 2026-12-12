@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { track } from '@/lib/analytics';
 import { copyText } from '@/lib/copy';
 import { TextMorph } from 'torph/react';
+import { showJoinCode } from '@/lib/khatm/client';
 import { Sheet } from './sheet';
 
 export function inviteUrl(code: string) {
@@ -16,15 +17,16 @@ function selectAll(el: HTMLElement | null) {
 
 /** Share the circle: the link, then WhatsApp first because that’s where these links travel. */
 export function InviteSheet({
-  open, onOpenChange, code, circleName, fresh, invited = [], word = 'juz',
-}: { word?: string; open: boolean; onOpenChange: (o: boolean) => void; code: string; circleName: string; fresh?: boolean; invited?: string[] }) {
+  open, onOpenChange, code, joinCode, circleName, fresh, invited = [], word = 'juz',
+}: { word?: string; open: boolean; onOpenChange: (o: boolean) => void; code: string; joinCode?: string; circleName: string; fresh?: boolean; invited?: string[] }) {
   const [copied, setCopied] = useState(false);
   // The browser refused to copy, so the link is laid out in full to copy by hand.
   const [blocked, setBlocked] = useState(false);
   const url = inviteUrl(code);
-  const message = invited.length
+  const orCode = joinCode ? `\nOr enter the circle code ${showJoinCode(joinCode)} at ${typeof window === 'undefined' ? '' : window.location.host}` : '';
+  const message = (invited.length
     ? `Join our khatm “${circleName}”. Open the link and tap your name to get your ${word}: ${url}`
-    : `Join our khatm circle “${circleName}” and pick a ${word} to read: ${url}`;
+    : `Join our khatm circle “${circleName}” and pick a ${word} to read: ${url}`) + orCode;
 
   const put = async (text: string) => {
     const ok = await copyText(text);
@@ -73,6 +75,7 @@ export function InviteSheet({
       <p role="status" className={blocked ? 'mt-2 px-1 text-[13px] leading-snug text-ink-2' : 'sr-only'}>
         {blocked ? 'Your browser blocked copying. The link above is selected, so copy it from there.' : ''}
       </p>
+      {joinCode && <CodeRow code={joinCode} />}
       <div className="mt-5 grid grid-cols-3 gap-2 pb-3">
         <ShareTarget label="WhatsApp" onClick={() => track('invite_shared', { method: 'whatsapp' })} href={`https://wa.me/?text=${encodeURIComponent(message)}`}>
           <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-current"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.6-.3z" /></svg>
@@ -86,6 +89,32 @@ export function InviteSheet({
       </div>
     </Sheet>
   );
+}
+
+/** The short code, for saying out loud or typing in. Big enough to read across a table. */
+function CodeRow({ code }: { code: string }) {
+  const { state, copy } = useCopyCode(code);
+  return (
+    <button type="button" onClick={copy} aria-label={`Copy circle code ${showJoinCode(code)}`}
+      className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-paper-2 py-3 pr-3 pl-4 text-left transition-colors duration-150 hover:bg-sand/70">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] text-ink-3">Or share the circle code</span>
+        <span className="mt-0.5 block font-mono text-[20px] font-semibold tracking-[0.08em] text-ink">{showJoinCode(code)}</span>
+      </span>
+      <span className="shrink-0 text-[13px] font-medium text-clay" aria-live="polite"><TextMorph>{state === 'copied' ? 'Copied' : state === 'blocked' ? 'Couldn’t copy' : 'Copy'}</TextMorph></span>
+    </button>
+  );
+}
+
+/** Copies a circle code and reports how it went for a moment. */
+export function useCopyCode(code: string) {
+  const [state, setState] = useState<'copied' | 'blocked' | null>(null);
+  const copy = async () => {
+    track('invite_shared', { method: 'code' });
+    setState((await copyText(showJoinCode(code))) ? 'copied' : 'blocked');
+    setTimeout(() => setState(null), 1800);
+  };
+  return { state, copy };
 }
 
 function ShareTarget({ label, href, onClick, children }: { label: string; href?: string; onClick?: () => void; children: React.ReactNode }) {
