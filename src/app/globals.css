@@ -52,12 +52,6 @@
   --color-mine-tint: #efefec;
   --color-mine-line: #d4d3ce;
   --color-mine-on: #ffffff;
-  /* People: five soft avatar tones (background, initials, accent). */
-  --color-person-1: #ece6f6; --color-person-1-on: #4f3f7a; --color-person-1-deep: #6b5aa0;
-  --color-person-2: #fbe3f0; --color-person-2-on: #87355f; --color-person-2-deep: #b24a80;
-  --color-person-3: #d6eee2; --color-person-3-on: #28654a; --color-person-3-deep: #358562;
-  --color-person-4: #fbe6db; --color-person-4-on: #8a4527; --color-person-4-deep: #b55d35;
-  --color-person-5: #dcebf8; --color-person-5-on: #2c5781; --color-person-5-deep: #3b72a8;
 
   --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -70,6 +64,16 @@
 
   --shadow-card: 0 0 0 1px rgb(20 20 20 / 0.06), 0 1px 2px rgb(20 20 20 / 0.04);
   --shadow-pop: 0 0 0 1px rgb(20 20 20 / 0.06), 0 12px 32px -12px rgb(20 20 20 / 0.22);
+}
+
+/* Static: personHue() builds these names in code, so Tailwind can't see them used and would drop them. */
+@theme static {
+  /* People: five soft avatar tones (background, initials, accent). */
+  --color-person-1: #ece6f6; --color-person-1-on: #4f3f7a; --color-person-1-deep: #6b5aa0;
+  --color-person-2: #fbe3f0; --color-person-2-on: #87355f; --color-person-2-deep: #b24a80;
+  --color-person-3: #d6eee2; --color-person-3-on: #28654a; --color-person-3-deep: #358562;
+  --color-person-4: #fbe6db; --color-person-4-on: #8a4527; --color-person-4-deep: #b55d35;
+  --color-person-5: #dcebf8; --color-person-5-on: #2c5781; --color-person-5-deep: #3b72a8;
 }
 
 /* `dark:` utilities follow the app's theme (set on <html> before first paint), not only the system's. */
