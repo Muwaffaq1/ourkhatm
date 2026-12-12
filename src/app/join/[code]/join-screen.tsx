@@ -55,7 +55,7 @@ export function JoinScreen({ params }: { params: Promise<{ code: string }> }) {
   if (preview === null) {
     return (
       <Shell>
-        <Message title="This link doesn’t open a circle" body="It may have been mistyped or the circle was deleted. Ask whoever sent it for a fresh link." />
+        <Message title="This link doesn’t open a circle" body="Links have to match exactly, capitals included, so one that’s typed by hand can miss by a letter. Ask for the link to be sent as a message, then tap it." />
         <Link href="/create" className={buttonClass('secondary', 'md', 'mt-6 self-start')}>Start your own circle</Link>
       </Shell>
     );

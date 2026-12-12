@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { TextMorph } from 'torph/react';
+import { copyText } from '@/lib/copy';
 import { Button, Field, Spinner, buttonClass, inputClass } from '@/components/ui';
 import { ensureSession, errorMessage, rpc } from '@/lib/khatm/client';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -12,6 +13,7 @@ export function SaveCode() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
+  const [blocked, setBlocked] = useState(false);
 
   const create = async () => {
     setBusy(true); setError(undefined);
@@ -32,9 +34,10 @@ export function SaveCode() {
         <div className="mt-5">
           <p className="rounded-2xl bg-ink px-4 py-4 text-center font-mono text-[20px] font-semibold tracking-[0.12em] text-paper select-all">{code}</p>
           <p className="mt-3 text-sm text-ink-3">Keep it somewhere safe. We only show it once, and it works for 180 days.</p>
-          <Button variant="secondary" className="mt-4 w-full" onClick={async () => { await navigator.clipboard.writeText(code).catch(() => {}); setCopied(true); }}>
+          <Button variant="secondary" className="mt-4 w-full" onClick={async () => { const ok = await copyText(code); setCopied(ok); setBlocked(!ok); }}>
             <TextMorph>{copied ? 'Copied' : 'Copy code'}</TextMorph>
           </Button>
+          {blocked && <p role="alert" className="mt-3 text-sm text-danger">Your browser blocked copying. Select the code above and copy it, or write it down.</p>}
         </div>
       ) : (
         <>

@@ -1,4 +1,5 @@
 'use client';
+import { copyText } from '@/lib/copy';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
@@ -38,7 +39,7 @@ export function Celebration({
   const reduce = useReducedMotion();
   const dua = useDua();
   const [burst, setBurst] = useState(0);
-  const [shared, setShared] = useState(false);
+  const [shared, setShared] = useState<'copied' | 'blocked' | null>(null);
   const [openedAt] = useState(() => Date.now());
   const date = new Date(completedAt ?? openedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -78,8 +79,10 @@ export function Celebration({
     if (!file) return;
     try { await navigator.share({ files: [file], text }); } catch { /* Share sheet dismissed. */ }
   };
-  const copyText = async () => {
-    try { await navigator.clipboard.writeText(text); setShared(true); setTimeout(() => setShared(false), 2500); } catch { /* Clipboard blocked. */ }
+  const copyMessage = async () => {
+    const ok = await copyText(text);
+    setShared(ok ? 'copied' : 'blocked');
+    setTimeout(() => setShared(null), ok ? 2500 : 5000);
   };
 
   return (
@@ -181,7 +184,7 @@ export function Celebration({
             {card && (
               <a href={card.url} download="our-khatm.png" className={buttonClass(canShareFile ? 'secondary' : 'primary', 'lg')}>Save image</a>
             )}
-            <Button size="lg" variant="ghost" onClick={copyText}>{shared ? 'Message copied' : 'Copy the message'}</Button>
+            <Button size="lg" variant="ghost" onClick={copyMessage}>{shared === 'copied' ? 'Message copied' : shared === 'blocked' ? 'Your browser blocked copying' : 'Copy the message'}</Button>
           </div>
         </Sheet>
 

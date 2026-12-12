@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { track } from '@/lib/analytics';
+import { copyText } from '@/lib/copy';
 import { TextMorph } from 'torph/react';
 import { Sheet } from './sheet';
 
@@ -8,34 +9,43 @@ export function inviteUrl(code: string) {
   return `${typeof window === 'undefined' ? '' : window.location.origin}/join/${code}`;
 }
 
+/** Selects the link as it appears, ready for a manual copy. */
+function selectAll(el: HTMLElement | null) {
+  if (el) window.getSelection()?.selectAllChildren(el);
+}
+
 /** Share the circle: the link, then WhatsApp first because that’s where these links travel. */
 export function InviteSheet({
   open, onOpenChange, code, circleName, fresh, invited = [], word = 'juz',
 }: { word?: string; open: boolean; onOpenChange: (o: boolean) => void; code: string; circleName: string; fresh?: boolean; invited?: string[] }) {
   const [copied, setCopied] = useState(false);
+  // The browser refused to copy, so the link is laid out in full to copy by hand.
+  const [blocked, setBlocked] = useState(false);
   const url = inviteUrl(code);
   const message = invited.length
     ? `Join our khatm “${circleName}”. Open the link and tap your name to get your ${word}: ${url}`
     : `Join our khatm circle “${circleName}” and pick a ${word} to read: ${url}`;
 
-  const copy = async () => {
+  const put = async (text: string) => {
+    const ok = await copyText(text);
+    setCopied(ok);
+    setBlocked(!ok);
+    if (ok) setTimeout(() => setCopied(false), 1800);
+  };
+  const copy = () => {
     track('invite_shared', { method: 'copy' });
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* Clipboard blocked: the link is visible to copy by hand. */ }
+    return put(url);
   };
 
   const more = async () => {
     track('invite_shared', { method: 'share' });
-    if (!navigator.share) {
-      await navigator.clipboard.writeText(message).catch(() => {});
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-      return;
+    if (!navigator.share) return put(message);
+    try {
+      await navigator.share({ title: circleName, text: message });
+    } catch (e) {
+      // Closing the share menu is a choice; anything else means it never opened.
+      if (!(e instanceof DOMException && e.name === 'AbortError')) await put(message);
     }
-    try { await navigator.share({ title: circleName, text: message }); } catch { /* dismissed */ }
   };
 
   return (
@@ -50,10 +60,19 @@ export function InviteSheet({
       {invited.length > 0 && (
         <p className="mb-3 text-[13px] leading-snug text-ink-3">Waiting for <span className="text-ink-2">{invited.slice(0, 4).join(', ')}{invited.length > 4 ? ` and ${invited.length - 4} more` : ''}</span></p>
       )}
-      <button type="button" onClick={copy} className="flex w-full items-center gap-3 rounded-2xl bg-paper-2 py-3 pr-3 pl-4 text-left transition-colors duration-150 hover:bg-sand/70" aria-label="Copy invite link">
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2" title={url}>{url.replace(/^https?:\/\//, '')}</span>
-        <span className="shrink-0 text-[13px] font-medium text-clay" aria-live="polite"><TextMorph>{copied ? 'Copied' : 'Copy'}</TextMorph></span>
-      </button>
+      {blocked ? (
+        <div className="rounded-2xl bg-paper-2 px-4 py-3">
+          <p ref={selectAll} className="font-mono text-[13px] leading-relaxed break-all text-ink select-all">{url}</p>
+        </div>
+      ) : (
+        <button type="button" onClick={copy} className="flex w-full items-center gap-3 rounded-2xl bg-paper-2 py-3 pr-3 pl-4 text-left transition-colors duration-150 hover:bg-sand/70" aria-label="Copy invite link">
+          <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2" title={url}>{url.replace(/^https?:\/\//, '')}</span>
+          <span className="shrink-0 text-[13px] font-medium text-clay" aria-live="polite"><TextMorph>{copied ? 'Copied' : 'Copy'}</TextMorph></span>
+        </button>
+      )}
+      <p role="status" className={blocked ? 'mt-2 px-1 text-[13px] leading-snug text-ink-2' : 'sr-only'}>
+        {blocked ? 'Your browser blocked copying. The link above is selected, so copy it from there.' : ''}
+      </p>
       <div className="mt-5 grid grid-cols-3 gap-2 pb-3">
         <ShareTarget label="WhatsApp" onClick={() => track('invite_shared', { method: 'whatsapp' })} href={`https://wa.me/?text=${encodeURIComponent(message)}`}>
           <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-current"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.6-.3z" /></svg>
